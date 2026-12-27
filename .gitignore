@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+coverage/
+data/
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.tsbuildinfo
