@@ -130,3 +130,14 @@ The backend test suite covers input validation, malformed JSON, health and CRUD
 handlers, month filtering, sorting and deterministic tie order, summaries with
 zero categories, update/delete/404 behavior, SQL parameterization, and database
 persistence after reopening the connection.
+
+## On DevPanel
+
+The app runs as a Node.js application of its own: no database, no key and no other
+app is needed. DevPanel starts `.devpanel/custom_package_installer.sh`, which installs,
+builds and starts it. The first start takes about a minute; the expenses are kept in
+`data/`, over restarts, pauses and new deployments. A new commit is taken at the
+next start: deploy it, then press **Pause** and **Unpause**.
+
+Anybody who has the address can read and change the expenses. Switch **Basic
+authentication** on for the application if that is not wanted.
