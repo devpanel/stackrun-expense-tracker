@@ -506,7 +506,7 @@ test('the bar says that the dollar is used up and leads to the key page', async 
   const w = await open();
   const page = visit(w, await w.enter());
   await page.open();
-  assert.equal(page.find('AI key').href, `${DOOR}?to=key`);
+  assert.equal(page.find('Use your own key').href, `${DOOR}?to=key`);
   for (const [trouble, words] of [['dollar', /included AI dollar is used up/], ['refused', /key was refused/], ['no money', /no money/]]) {
     w.team = { loaded: true, key: trouble === 'dollar' ? 'included' : 'own', trouble };
     await page.pass(30);
@@ -519,7 +519,7 @@ test('the bar says that the dollar is used up and leads to the key page', async 
   w.team = { loaded: true, key: 'own', trouble: null };
   await page.pass(30);
   assert.doesNotMatch(page.text(), /dollar|refused|money|started/);
-  assert.ok(page.find('AI key'));
+  assert.ok(page.find('Use your own key'));
 });
 
 test('undo is offered only when there is something to undo', async () => {

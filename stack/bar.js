@@ -37,8 +37,8 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
 [hidden] { display: none; }
 @media (max-width: 480px) {
   div { padding: 0 8px; column-gap: 6px; font-size: 13px; }
-  a, button { padding: 0 6px; }
-  .main { margin-left: 2px; padding: 0 11px; }
+  a, button { padding: 0 5px; }
+  .main { margin-left: 2px; padding: 0 9px; }
 }`;
 
   // Style sheets made here are not stopped by a content security policy that forbids inline styles.
@@ -61,7 +61,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
   const time = make('time', '', { role: 'timer' });
   const note = make('span', '', { role: 'status' });
   const links = make('nav');
-  const key = make('a');
+  const key = make('a', 'Use your own key');
   const undo = make('button');
   const yes = make('button', 'Yes');
   const no = make('button', 'No');
@@ -108,7 +108,6 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
     note.hidden = !note.textContent;
 
     key.hidden = !quiet || away;
-    key.textContent = needsKey ? 'Use your own key' : 'AI key';
     key.className = needsKey ? 'main' : '';
     key.href = `${state.door}?to=key`;
     door.hidden = !quiet || away || Boolean(needsKey);
