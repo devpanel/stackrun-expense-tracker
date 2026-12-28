@@ -17,7 +17,7 @@ const LINE = '<script src="/_stack/bar.js" defer></script>\n';
 // Chosen: how long the team's container may take to say how it is.
 const TEAM_LIMIT = 3000;
 
-const log = (line) => console.log(`[front] ${line}`);
+const log = (line) => console.log(`[front] ${new Date().toISOString()} ${line}`);
 const escaped = (value) => value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const PHASES = {
@@ -116,15 +116,21 @@ module.exports = function front({ app, teamPort, hash }) {
     return looking;
   };
 
-  // Anybody can send tickets without end: one line a minute at most, and how many there were.
+  // Anybody can send tickets without end: one line at once, then one a minute at most, and how many there were.
   let refused = 0;
-  let told = 0;
+  let last;
+  let minute = null;
+  function tellRefused() {
+    minute = null;
+    if (!refused) return;
+    log(`${refused} ticket${refused > 1 ? 's' : ''} refused, the last one: ${last}`);
+    refused = 0;
+    minute = setTimeout(tellRefused, 60000).unref();
+  }
   function noteRefused(why) {
     refused += 1;
-    if (Date.now() - told < 60000) return;
-    log(`${refused} ticket${refused > 1 ? 's' : ''} refused, the last one: ${why}`);
-    told = Date.now();
-    refused = 0;
+    last = why;
+    if (!minute) tellRefused();
   }
 
   const own = {
@@ -228,7 +234,8 @@ module.exports = function front({ app, teamPort, hash }) {
   const server = http.createServer((req, res) => {
     // One request that goes wrong is not the end of the others.
     answer(req, res).catch((error) => {
-      log(`failed: ${error.message}`);
+      // Without its query, in which a ticket can stand.
+      log(`failed: ${req.method} ${req.url.split('?')[0]}: ${error.message}`);
       res.destroy();
     });
   });

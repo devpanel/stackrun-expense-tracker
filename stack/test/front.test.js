@@ -75,7 +75,10 @@ async function open({ gate = true, hash = gate ? HASH : '' } = {}) {
   w.teamPort = await listen(w.teamServer);
   const app = {
     get phase() { return w.phase; },
-    port: async () => (w.phase === 'running' ? w.appPort : null),
+    port: async () => {
+      if (w.phase === 'broken') throw new Error('no port');
+      return w.phase === 'running' ? w.appPort : null;
+    },
     change: () => w.change,
     undo: async () => { w.undos = (w.undos || 0) + 1; return w.undone; },
   };
@@ -243,18 +246,32 @@ test('a ticket works once, for a minute, at its own address', async () => {
 test('refused tickets fill no log: one line a minute at most, with their number', async (t) => {
   const w = await open();
   const print = t.mock.method(console, 'log', () => {});
-  const { now } = Date;
-  let later = 0;
-  t.mock.method(Date, 'now', () => now() + later);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const refused = async (times) => { for (let i = 0; i < times; i += 1) assert.equal((await w.call('/_stack/enter?t=no')).s, 403); };
   const lines = () => print.mock.calls.map(({ arguments: [line] }) => line);
   await refused(5);
   assert.equal(lines().length, 1);
-  assert.match(lines()[0], /1 ticket.*not made for this app/);
-  later = 61000;
-  await refused(3);
+  assert.match(lines()[0], /^\[front\] 20\S+Z 1 ticket refused, the last one: not made for this app$/);
+  // The rest when the minute is over, also when no more of them come.
+  t.mock.timers.tick(60000);
   assert.equal(lines().length, 2);
-  assert.match(lines()[1], /5 tickets/);
+  assert.match(lines()[1], / 4 tickets refused/);
+  t.mock.timers.tick(120000);
+  assert.equal(lines().length, 2);
+  await refused(1);
+  assert.match(lines()[2], / 1 ticket refused/);
+});
+
+test('a request that goes wrong ends alone, and the log names it without its query', async (t) => {
+  const w = await open();
+  const cookie = await w.enter();
+  const print = t.mock.method(console, 'log', () => {});
+  w.phase = 'broken';
+  await assert.rejects(w.call('/api/expenses?t=a-ticket', { method: 'POST', headers: { cookie } }));
+  assert.equal(print.mock.callCount(), 1);
+  assert.match(print.mock.calls[0].arguments[0], /^\[front\] 20\S+Z failed: POST \/api\/expenses: no port$/);
+  w.phase = 'running';
+  assert.equal((await w.call('/', { headers: { cookie } })).s, 200);
 });
 
 test('a made-up cookie, one of another stack and one after the end open nothing', async () => {
