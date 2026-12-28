@@ -8,16 +8,19 @@ const month = (back) => {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1)).toISOString().slice(0, 7);
 };
 
+// Chosen: how long one question may take while there is time left.
+const QUESTION = 5000;
+
 // Rejects with the first thing that a visitor would not get over. The home page alone says little: Next.js sends it
 // also when the data cannot be read. A 400 or a 404 is no fault here: a change may move an address or ask for more.
 // Answers with what it saw: `statuses` by question, and `expenses` of these two months. `write`: also adds, changes and
-// takes out one expense; only ever on a copy of the data.
-async function check(port, write) {
+// takes out one expense; only ever on a copy of the data. `end`: when all of it has to be answered.
+async function check(port, end, write) {
   const statuses = {};
   const expenses = [];
   const ask = async (what, address, method = 'GET', body) => {
     const answer = await fetch(`http://127.0.0.1:${port}${address}`, {
-      method, signal: AbortSignal.timeout(5000), ...(body && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+      method, signal: AbortSignal.timeout(Math.max(0, Math.min(QUESTION, end - Date.now()))), ...(body && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
     });
     const text = await answer.text();
     if (answer.status >= 500 || (address === '/' && !answer.ok)) throw Object.assign(new Error(`${what} was answered with ${answer.status}`), { answered: true });

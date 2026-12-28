@@ -102,8 +102,8 @@ function signal(server, name) {
   try { return process.kill(-server.pid, name); } catch { return false; }
 }
 
-async function stop(server) {
-  signal(server, 'SIGTERM');
+async function stop(server, name = 'SIGTERM') {
+  signal(server, name);
   for (let i = 0; i < 60 && signal(server, 0); i += 1) {
     if (i === 40) signal(server, 'SIGKILL');
     await sleep(50);
@@ -113,16 +113,16 @@ async function stop(server) {
 // What it saw that asked the version, once it answers as it should.
 async function answers(server, limit, write) {
   let end = Date.now() + limit;
+  let wrong; // what it answered that it should not: the question after it may be cut off at the end
   for (;;) {
     let seen;
-    let why;
-    try { seen = await check(server.port, write); } catch (error) { why = error; }
+    try { seen = await check(server.port, end, write); } catch (error) { if (error.answered) wrong = error; }
     // Another program could have the port and answer in its place.
     if (server.ended) throw new Error('its program ended while it was starting');
     if (seen) return seen;
     // It is up and does it wrong: that does not get better by waiting.
-    if (why.answered) end = Math.min(end, Date.now() + 2000);
-    if (Date.now() > end) throw why.answered ? why : new Error(`it did not answer within ${limit / 1000} s`);
+    if (wrong) end = Math.min(end, Date.now() + 2000);
+    if (Date.now() >= end) throw wrong ?? new Error(`it did not answer within ${limit / 1000} s`);
     await sleep(100);
   }
 }
@@ -286,7 +286,8 @@ async function swap(n, next) {
     await answers(server, SWAP);
     keep({ ...next, swap: undefined });
   } catch (error) {
-    if (server) await stop(server);
+    // At once: visitors wait, and what it had of the data is thrown away.
+    if (server) await stop(server, 'SIGKILL');
     if (state.swap && holds()) restore();
     await serve();
     throw new Error(`the new version did not answer in its place: ${error.message}`);

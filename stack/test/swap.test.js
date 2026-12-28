@@ -223,6 +223,21 @@ test('a copy that does not answer gives way to the one before', only, async () =
   assert.ok(seen.longest < 10000, `${seen.longest} ms`);
   assert.deepEqual(seen.wrong, []);
   assert.deepEqual(await days(), ['one']);
+
+  // So is one whose page comes late, whose list never comes and that does not end when told: the five seconds are for all
+  // questions together, and a visitor does not wait for its end.
+  inCopy('server.js', server.replace("  if (route === '/') answer", `  if (process.env.EXPENSE_DB_PATH.includes('/.stack/data/')) {
+    process.on('SIGTERM', () => {});
+    if (route === '/') await new Promise((ok) => setTimeout(ok, 3500));
+    if (route === '/api/expenses') await new Promise(() => {});
+  }
+  if (route === '/') answer`));
+  leave = visitor();
+  assert.match((await team('hand-in')).last, /^refused: the new version did not answer in its place/);
+  seen = await leave();
+  assert.ok(seen.longest < 8000, `${seen.longest} ms`);
+  assert.deepEqual(seen.wrong, []);
+  assert.deepEqual(await days(), ['one']);
 });
 
 const FIELD = /CREATE INDEX IF NOT EXISTS/;
