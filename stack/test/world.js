@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
+const { seal } = require('../ticket.js');
 
 const REPO = path.join(__dirname, '../..');
 
@@ -51,7 +52,10 @@ http.createServer(async (req, res) => {
 `,
 };
 
-function world(port) {
+// fromStackRun: a stack from StackRun, and whoever calls is the person it belongs to.
+function world(port, { fromStackRun = false } = {}) {
+  const hash = fromStackRun ? 'a'.repeat(64) : '';
+  const cookie = fromStackRun && `stack_visit=${seal(hash, { z: Date.now() + 3600000, p: 'https://stackrun.example.test/trials/1', d: 'https://stackrun.example.test/team' }, 'stackrun app cookie v1')}`;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stack-'));
   const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.test', '-c', 'init.defaultBranch=main', ...args], { cwd: dir, stdio: 'pipe' });
   const w = { dir, port, log: '' };
@@ -70,7 +74,7 @@ function world(port) {
   // `require`: a file that is loaded into the program first.
   w.start = (env = {}, require) => {
     const child = spawn(process.execPath, [...(require ? ['--require', require] : []), 'stack/main.js'], {
-      cwd: dir, env: { PATH: process.env.PATH, HOME: process.env.HOME, PORT: port, DP_HOSTNAME: 'app.example.test', ...env },
+      cwd: dir, env: { PATH: process.env.PATH, HOME: process.env.HOME, PORT: port, DP_HOSTNAME: 'app.example.test', PAPERCLIP_OWNER_TOKEN_SHA256: hash, ...env },
     });
     child.stdout.on('data', (part) => { w.log += part; });
     child.stderr.on('data', (part) => { w.log += part; });
@@ -87,7 +91,7 @@ function world(port) {
   };
 
   w.call = (url, { method = 'GET', headers = {}, body, to = port } = {}) => new Promise((ok, no) => {
-    const req = http.request({ host: '127.0.0.1', port: to, path: url, method, headers: { ...(body && { 'content-type': 'application/json' }), ...headers }, agent: false }, (res) => {
+    const req = http.request({ host: '127.0.0.1', port: to, path: url, method, headers: { ...(cookie && { cookie }), ...(body && { 'content-type': 'application/json' }), ...headers }, agent: false }, (res) => {
       let text = '';
       res.on('data', (part) => { text += part; });
       res.on('end', () => ok({ s: res.statusCode, d: text, h: res.headers, json: () => JSON.parse(text) }));

@@ -12,8 +12,8 @@ let w;
 test.afterEach(async () => { if (w) await w.end(); w = null; });
 
 async function up() {
-  w = world(3000); // so that the hand-in is where the team's command looks for it
-  w.start({ DP_BESIDE_HOSTNAME: 'cs-app.example.test' });
+  w = world(3000, { fromStackRun: true }); // 3000, so that the hand-in is where the team's command looks for it
+  w.start();
   await w.up();
 }
 // What a command of the team prints, and how it ends.
@@ -84,7 +84,7 @@ test('a copy that passes replaces the running app and keeps its data', only, asy
   // Only the running one and the one before are kept.
   assert.deepEqual(fs.readdirSync(w.file('.stack/versions')).sort(), ['2', '3']);
   await w.end();
-  w.start({ DP_BESIDE_HOSTNAME: 'cs-app.example.test' });
+  w.start();
   await w.up();
   assert.equal(await page(), 'version three');
 
@@ -293,7 +293,7 @@ test('undo brings the version before and keeps the data, also after a change tha
   assert.equal((await state()).undo, 'redo');
   // It holds over a restart, and the change can come back.
   await w.end();
-  w.start({ DP_BESIDE_HOSTNAME: 'cs-app.example.test' });
+  w.start();
   await w.up();
   assert.equal(await page(), 'version one');
   assert.equal(await undo(), 200);
@@ -324,7 +324,7 @@ test('a version that goes wrong later can still be undone, also after a restart'
   assert.equal(answer.code, 0, answer.text);
   w.write('.stack/wrong', '');
   await w.end();
-  w.start({ DP_BESIDE_HOSTNAME: 'cs-app.example.test' });
+  w.start();
   await w.up();
   const wrong = await w.call('/', { headers: { accept: 'text/html' } });
   assert.equal(wrong.s, 500);
@@ -341,7 +341,7 @@ test('a new release waits while a change of the team is in', only, async () => {
   await w.end();
   w.write('app/page.txt', 'the release');
   w.commit();
-  const again = async () => { w.start({ DP_BESIDE_HOSTNAME: 'cs-app.example.test' }); await w.up(); };
+  const again = async () => { w.start(); await w.up(); };
   await again();
   await w.until('it says so', async () => /release waits/.test(w.log));
   assert.equal(await page(), 'the team\'s');
@@ -378,8 +378,8 @@ test('the one that started last holds the disk', only, async () => {
 });
 
 test('killed at any step of a change, it comes back whole, with the version before or after', { ...only, timeout: 900000 }, async (t) => {
-  w = world(3000);
-  const again = async () => { w.start({ DP_BESIDE_HOSTNAME: 'cs-app.example.test' }, require.resolve('./kill-at.js')); await w.up(); };
+  w = world(3000, { fromStackRun: true });
+  const again = async () => { w.start({}, require.resolve('./kill-at.js')); await w.up(); };
   await again();
   const names = [];
   let text = await page();

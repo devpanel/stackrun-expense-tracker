@@ -15,7 +15,7 @@ Create a project in DevPanel of type Node.js with this repository as its source,
 - **Data.** The expenses are in `.stack/data/`, over restarts, pauses and new deployments. An app that was made before there was this folder had them in `data/`: they move at the first start. A new app begins with sample expenses for this month and the one before, put in once.
 - **A new commit** is taken at the next start: deploy it, then press **Pause** and **Unpause**. Only what is new in `app/` is built, beside the app that runs, and tried before it takes over. While a change of the team is in, a new commit waits: `.logs/app.log` says so.
 - **Back to the version before there was a `stack/`,** commit `910808a`: deploy it, run `mv .stack/data data && rm -rf .stack` in the app's folder, then press **Pause** and **Unpause**. The data has to be there before that version starts, or it begins with none. That version has no sign-in: whoever has the address gets in.
-- **Who can see it.** Anybody who has the address can read and change the expenses. Switch **Basic authentication** on for the application if that is not wanted. An app that StackRun started opens only for the person who started it.
+- **Who can see it.** Anybody who has the address can read and change the expenses. Switch **Basic authentication** on for the application if that is not wanted. An app that StackRun started opens only for the person who started it, and only such a one has a bar and an AI team: when somebody makes one with a team's container in DevPanel's console, there is an empty Paperclip beside the app, with a sign-in of its own.
 - **When something is wrong,** the end of `.logs/app.log` in the code editor says what; the app's page "Logs" in DevPanel shows the same.
 
 ## How the team changes the app
@@ -40,12 +40,12 @@ Only the files of the app are taken from the copy, without `node_modules` and `.
 
 ## What the container is told
 
-DevPanel sets these. Without them the app runs by itself, without a sign-in and without a bar.
+DevPanel sets these. Without the first the app runs by itself, without a sign-in and without a bar.
 
 | Name | Meaning |
 |---|---|
 | `PAPERCLIP_OWNER_TOKEN_SHA256` | for a stack from StackRun: the SHA-256 of its owner token. Only a ticket that StackRun makes with the token opens the app. With a damaged value nothing does, and the log says so |
-| `DP_BESIDE_HOSTNAME` | the address of the app's AI team, for an app that has one |
+| `DP_BESIDE_HOSTNAME` | the address of the container beside the app. Only `.devpanel/beside.sh`, which starts the team there, goes by it |
 
 The app itself gets none of the container's settings, only its port and where its data is.
 

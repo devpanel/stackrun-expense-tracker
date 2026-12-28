@@ -38,7 +38,7 @@ const close = (server) => { server.closeAllConnections(); return new Promise((ok
 
 // One world for each test: the app, the team and the front, all on ports of their own.
 let world;
-async function open({ gate = true, hash = gate ? HASH : '', beside = 'cs-app.example.test' } = {}) {
+async function open({ gate = true, hash = gate ? HASH : '' } = {}) {
   const w = { asked: [], change: { undo: null, busy: false, version: 1 }, undone: 'done', phase: 'running' };
   world = w;
   w.app = http.createServer((req, res) => {
@@ -80,7 +80,7 @@ async function open({ gate = true, hash = gate ? HASH : '', beside = 'cs-app.exa
     undo: async () => { w.undos = (w.undos || 0) + 1; return w.undone; },
   };
   w.start = async () => {
-    w.front = front({ app, teamPort: w.teamPort, hash, beside });
+    w.front = front({ app, teamPort: w.teamPort, hash });
     w.port = await listen(w.front);
   };
   await w.start();
@@ -414,36 +414,17 @@ test('the connection to the visitor and the one to the app have nothing to do wi
   }
 });
 
-test('an app without a team beside it has no gate and no bar', async () => {
-  const w = await open({ gate: false, beside: '' });
+test('a stack that did not come from StackRun is the app alone, without a gate and without a bar', async () => {
+  const w = await open({ gate: false });
   assert.equal((await w.call('/', { headers: browser })).d, HTML);
   assert.equal((await w.call('/_stack/ready')).d, '{"ready":true}');
+  // Its Paperclip has no team to ask for.
   assert.equal(w.teamAsked, undefined);
   for (const url of ['/_stack/state', `/_stack/enter?t=${ticket()}`, '/_stack/bar.js']) assert.equal((await w.call(url)).s, 404, url);
   assert.equal((await w.call('/_stack/undo', { method: 'POST', headers: { 'sec-fetch-site': 'same-origin' } })).s, 404);
   w.phase = 'setting up';
   assert.equal((await w.call('/')).s, 503);
   assert.equal((await w.call('/_stack/ready')).s, 503);
-});
-
-test('a team that did not come from StackRun is one press away too', async () => {
-  const w = await open({ gate: false });
-  assert.match((await w.call('/', { headers: browser })).d, /bar\.js/);
-  const state = JSON.parse((await w.call('/_stack/state')).d);
-  assert.equal(state.left, null);
-  assert.equal(state.door, 'https://cs-app.example.test/');
-  const page = visit(w, '');
-  await page.open();
-  assert.doesNotMatch(page.text(), /left|over/);
-  const team = () => page.find('Change it with your AI team').href;
-  assert.equal(team(), 'https://cs-app.example.test/');
-  // The key page is opened by way of StackRun, which does not know this app. Its Paperclip can be opened all the same.
-  assert.doesNotMatch(page.text(), /key/);
-  w.team.trouble = 'dollar';
-  await page.pass(30);
-  assert.match(page.text(), /included AI dollar is used up/);
-  assert.equal(page.find('Use your own key'), undefined);
-  assert.equal(team(), 'https://cs-app.example.test/');
 });
 
 test('the ready address says ready or not, and nothing else', async () => {

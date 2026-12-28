@@ -90,11 +90,11 @@ function withBar(body) {
 }
 
 // app: the running version, as stack/versions.js keeps it. teamPort: where the team's container answers. hash: the SHA-256
-// of the owner token, for a stack from StackRun. beside: the team's address, for an app that has a team.
-module.exports = function front({ app, teamPort, hash, beside }) {
+// of the owner token, which only a stack from StackRun has. Without it there is no gate, no bar and no team to ask for:
+// a team has an owner, and only a ticket says who that is.
+module.exports = function front({ app, teamPort, hash }) {
   const tickets = hash ? gate(hash) : null;
   if (tickets?.broken) log(`nobody is let in: ${tickets.broken}`);
-  const hasBar = Boolean(tickets || beside);
 
   // /_stackrun/team is answered by what stands before Paperclip, /api/health only by Paperclip's own program.
   async function look() {
@@ -129,7 +129,7 @@ module.exports = function front({ app, teamPort, hash, beside }) {
 
   const own = {
     async ready(req, res) {
-      const ready = !tickets?.broken && app.phase === 'running' && (!beside || (await team()).there);
+      const ready = app.phase === 'running' && (!tickets || (!tickets.broken && (await team()).there));
       json(res, ready ? 200 : 503, { ready });
     },
     ...(tickets && {
@@ -142,15 +142,13 @@ module.exports = function front({ app, teamPort, hash, beside }) {
         noteRefused(why);
         return notice(res, 403, ['Open this app from StackRun', 'This link works once, for about a minute. Go back to the page where you started the app and open it from there.'], { page: tickets.entered()?.page });
       },
-    }),
-    ...(hasBar && {
       async state(req, res, visitor) {
         if (!visitor) return json(res, 403, {});
         const { there, key = 'included', trouble = null } = await team();
         return json(res, 200, {
-          left: visitor.z ? Math.ceil((visitor.z - Date.now()) / 1000) : null,
-          page: visitor.p ?? null,
-          door: visitor.d ?? `https://${beside}/`,
+          left: Math.ceil((visitor.z - Date.now()) / 1000),
+          page: visitor.p,
+          door: visitor.d,
           team: there ? 'there' : 'away',
           ...app.change(),
           key,
@@ -183,7 +181,7 @@ module.exports = function front({ app, teamPort, hash, beside }) {
     const port = await app.port(res);
     if (res.destroyed) return undefined;
     if (!port) return wait(res);
-    const opened = hasBar && opensPage(req);
+    const opened = tickets && opensPage(req);
     const sent = forApp(opened ? whole(req.headers) : req.headers);
     const up = http.request({ host: '127.0.0.1', port, method: req.method, path: req.url, headers: sent, agent: false }, (answer) => {
       const kind = answer.headers;

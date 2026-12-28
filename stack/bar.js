@@ -83,14 +83,14 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
   let state = null;
   let version; // the one this page is of
   // The end by this browser's steady clock, from the seconds the front says are left: the visitor's clock plays no part.
-  let end = null;
+  let end = Infinity;
   let asks = false; // "Undo the last change?" waits for an answer
   let words = ''; // what came of a press
   let tick;
 
   function show() {
     clearTimeout(tick);
-    const left = end === null ? Infinity : end - performance.now();
+    const left = end - performance.now();
     const over = left <= 0;
     const away = state.team === 'away';
     const needsKey = !away && KEY_TROUBLE[state.trouble];
@@ -98,7 +98,6 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
     const changed = state.version !== version;
     const redo = state.undo === 'redo';
 
-    time.hidden = end === null;
     time.textContent = over ? 'Your trial time is over.' : `${Math.ceil(left / 60000)} min left`;
     time.className = left <= SOON ? 'soon' : '';
     if (over) note.textContent = '';
@@ -111,12 +110,11 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
     else note.textContent = needsKey || '';
     note.hidden = !note.textContent;
 
-    // The way to the key page leads through StackRun, which does not know a team that was made in DevPanel's console.
     // On a phone there is no room for it beside "Show it", so then it is there only when it is needed.
-    key.hidden = !quiet || away || !state.page || (changed && !needsKey);
+    key.hidden = !quiet || away || (changed && !needsKey);
     key.className = needsKey && !changed ? 'main' : '';
     key.href = `${state.door}?to=key`;
-    door.hidden = !quiet || away || Boolean(needsKey && state.page);
+    door.hidden = !quiet || away || Boolean(needsKey);
     door.className = changed ? '' : 'main';
     door.href = state.door;
     fresh.hidden = !quiet || !changed;
@@ -124,10 +122,10 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
     undo.textContent = redo ? 'Redo' : 'Undo';
     yes.hidden = over || !asks;
     no.hidden = yes.hidden;
-    back.hidden = !over || !state.page;
+    back.hidden = !over;
     back.href = state.page;
     // Again when the number changes.
-    if (left > 0 && end !== null) tick = setTimeout(show, left % 60000 || 60000);
+    if (left > 0) tick = setTimeout(show, left % 60000 || 60000);
   }
 
   let next;
@@ -142,7 +140,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
       if (answer.ok) {
         state = await answer.json();
         version ??= state.version;
-        end = state.left === null ? null : performance.now() + state.left * 1000;
+        end = performance.now() + state.left * 1000;
         asks &&= Boolean(state.undo);
       }
     } catch { /* The app is being started again, or the visitor is offline: what is shown stays, and the clock runs on. */ }
@@ -151,7 +149,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
       show();
       if (!host.isConnected) document.documentElement.insertBefore(host, document.body);
     }
-    if (end === null || end > performance.now()) next = setTimeout(check, EVERY);
+    if (end > performance.now()) next = setTimeout(check, EVERY);
   }
 
   // Only when asked: somebody may be typing.
