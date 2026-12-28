@@ -207,6 +207,8 @@ function filesOf(dir, at = '') {
       let to = '';
       try { to = fs.realpathSync(path.join(dir, name)); } catch { /* it leads nowhere */ }
       if (!to.startsWith(`${dir}/`)) throw new Error(`${name} is a link that leads out of the app. Put the file itself there`);
+    } else if (!entry.isFile()) {
+      throw new Error(`${name} is neither a file nor a folder`); // a pipe would keep whoever reads it waiting
     }
     return [name];
   });
@@ -345,7 +347,10 @@ async function handIn(from, tell) {
     return await inTurn(async () => {
       const at = `See it at https://${process.env.DP_HOSTNAME}/`;
       // The team hands in again what it was not told of: its pod ended when the change was in.
-      if (from !== state.running && !difference(path.resolve(HANDED_IN), folder(state.running)).length) return `done: version ${state.running} runs, with this change in it already. ${at}`;
+      if (from !== state.running && !difference(path.resolve(HANDED_IN), folder(state.running)).length) {
+        log('a change of the team was in already');
+        return `done: version ${state.running} runs, with this change in it already. ${at}`;
+      }
       if (from !== state.running) throw new Error(`the copy was taken from version ${from} and version ${state.running} runs now. Take it again and put your change into that`);
       const changed = await change(HANDED_IN, tell, true, () => ({ other: from, redo: false }));
       const names = changed.length > 8 ? `${changed.slice(0, 8).join(', ')} and ${changed.length - 8} more` : changed.join(', ');

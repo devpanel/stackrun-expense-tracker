@@ -40,7 +40,12 @@ test.beforeEach(() => {
   write('stack/more.js', '// one\n');
   commit('Something Marlowe tried');
   write('stack/more.js', '// two\n');
-  commit('And tried again');
+  // Windows keeps no such mark on a file, git does.
+  git(dir, 'add', '-A');
+  git(dir, 'update-index', '--chmod=+x', '.devpanel/beside.sh');
+  git(dir, 'commit', '-qm', 'And tried again');
+  git(dir, 'config', 'core.fileMode', 'false');
+  git(dir, 'update-ref', 'refs/remotes/origin/develop', 'HEAD');
 });
 test.afterEach(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
 
@@ -59,8 +64,8 @@ test('a release is one commit with a neutral author', () => {
   assert.equal(git(dir, 'show', 'v1.1.0:stack/more.js'), '// two');
   const held = git(dir, 'ls-tree', '-r', '--name-only', 'v1.1.0').split('\n');
   for (const file of ['README.md', '.devpanel/beside.sh', 'app/package-lock.json', 'app/src/app/page.tsx', 'stack/main.js', 'team/paperclip-app', 'team/company/.paperclip.yaml']) assert.ok(held.includes(file), file);
-  assert.deepEqual(held.filter((file) => /whole|release|MAKING/.test(file)), []);
-  assert.equal(git(dir, 'ls-tree', 'v1.1.0', '.devpanel/').includes(git(dir, 'ls-tree', 'HEAD', '.devpanel/beside.sh')), true, 'a program stays one that can be run');
+  assert.deepEqual(held.filter((file) => /release|MAKING/.test(file)), []);
+  assert.match(git(dir, 'ls-tree', 'v1.1.0', '.devpanel/beside.sh'), /^100755 /, 'a program stays one that can be run');
 
   // It touches neither the branch nor the files somebody works on, and pushes nothing: it says how.
   assert.equal(git(dir, 'rev-parse', 'HEAD'), before);
@@ -128,6 +133,17 @@ test('a pull request that was merged on GitHub does not make "GitHub" the name o
   write('stack/who.js', '// marlowe-maker\n');
   commit('Who');
   assert.match(release('1.2.0').said, /stack\/who\.js: line 1 names a person/);
+});
+
+test('a page called home is not a folder of somebody, and a program that worked on it is not a person', () => {
+  write('app/src/app/home/page.tsx', 'export default () => <a href="/users/42">home</a>;\n');
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-qm', 'Home', '--author', 'Claude <claude@maker.test>');
+  git(dir, 'update-ref', 'refs/remotes/origin/develop', 'HEAD');
+  assert.match(release('1.1.0').said, /\.paperclip\.yaml: line \d+ names a person/);
+  git(dir, 'config', '--add', 'release.nobody', 'Claude');
+  const { status, said } = release('1.1.0');
+  assert.equal(status, 0, said);
 });
 
 test('refuses what is not on develop at GitHub', () => {

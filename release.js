@@ -44,7 +44,7 @@ const FORBIDDEN = [
   ['looks like a key', ...KEYS],
   ['names a run or a company', /\b[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/i],
   ['names an address of an app', /\bdev-\w+-\w+-\w+\.[\w-]+\.\w+/],
-  ['names a folder of somebody\'s computer', /(?<!\w)[A-Z]:[\\/]+\w|\/(home|Users)\/\w/i],
+  ['names a folder of somebody\'s computer', /(?<!\w)[A-Za-z]:[\\/]+\w|\/home\/[\w.-]+\/[\w.-]|\/Users\/\w/],
   ['names a machine inside', /(?<![\w.])(?!127\.|0\.0\.0\.0)\d{1,3}(\.\d{1,3}){3}(?![\w.])|\.devpanel\.com\b|\bgitlab\.com\b/],
 ];
 
@@ -72,10 +72,11 @@ for (const branch of [BRANCH, WORK]) if (!isThere(`refs/remotes/origin/${branch}
 if (git(['rev-parse', 'HEAD']) !== git(['rev-parse', `refs/remotes/origin/${WORK}`])) fail([`what is checked out is not origin/${WORK}`]);
 
 // Everybody who worked on it, by the history itself, and whom "git config release.name" names in this clone, so that no
-// name has to be written down here. GitHub signs what is merged there.
-const known = spawnSync('git', ['config', '--get-all', 'release.name'], { cwd: __dirname, encoding: 'utf8' }).stdout;
-const people = [...new Set(`${git(['log', '--format=%an%n%ae%n%cn%n%ce'])}${known}`.split('\n'))]
-  .filter((who) => who.length > 2 && ![NAME, EMAIL, 'GitHub', 'noreply@github.com'].includes(who));
+// name has to be written down here. GitHub signs what is merged there; "release.nobody" names others that are no person.
+const set = (key) => spawnSync('git', ['config', '--get-all', key], { cwd: __dirname, encoding: 'utf8' }).stdout.split('\n');
+const nobody = [NAME, EMAIL, 'GitHub', 'noreply@github.com', ...set('release.nobody')];
+const people = [...new Set([...git(['log', '--format=%an%n%ae%n%cn%n%ce']).split('\n'), ...set('release.name')])]
+  .filter((who) => who.length > 2 && !nobody.includes(who));
 // A file's name writes a space as "-" or "_".
 const person = new RegExp(`(?<![a-z0-9.])(${people.map((who) => escaped(who).replace(/ /g, '[ _-]')).join('|')})(?![a-z0-9])`, 'i');
 const emails = /[\w.+-]+@[\w-]+(\.[\w-]+)*\.[a-z]{2,}/gi;
