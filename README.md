@@ -62,4 +62,6 @@ docker run --rm --init --network none -v "$PWD:/src:ro" -w /src --entrypoint nod
   devpanel/nodejs:24-base --test --test-concurrency=1 stack/test/*.test.js team/test/*.test.js
 ```
 
+`stack/test/whole/run.js` puts the whole stack up on one computer and walks through it: a small Kubernetes of its own with both containers, the real Paperclip, DevPanel's and StackRun's own code, Chrome at two sizes and by keyboard, and an AI that is played, so nothing is paid. It takes about an hour. What it needs is at its top.
+
 The app's own tests are run in `app/`, with `npm test`.
