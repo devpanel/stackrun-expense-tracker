@@ -410,7 +410,15 @@ test('a team that did not come from StackRun is one press away too', async () =>
   const page = visit(w, '');
   await page.open();
   assert.doesNotMatch(page.text(), /left|over/);
-  assert.equal(page.find('Change it with your AI team').href, 'https://cs-app.example.test/');
+  const team = () => page.find('Change it with your AI team').href;
+  assert.equal(team(), 'https://cs-app.example.test/');
+  // The key page is opened by way of StackRun, which does not know this app. Its Paperclip can be opened all the same.
+  assert.doesNotMatch(page.text(), /key/);
+  w.team.trouble = 'dollar';
+  await page.pass(30);
+  assert.match(page.text(), /included AI dollar is used up/);
+  assert.equal(page.find('Use your own key'), undefined);
+  assert.equal(team(), 'https://cs-app.example.test/');
 });
 
 test('the ready address says ready or not, and nothing else', async () => {

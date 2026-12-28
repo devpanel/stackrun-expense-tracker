@@ -107,10 +107,11 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
     else note.textContent = needsKey || '';
     note.hidden = !note.textContent;
 
-    key.hidden = !quiet || away;
+    // The way to the key page leads through StackRun, which does not know a team that was made in DevPanel's console.
+    key.hidden = !quiet || away || !state.page;
     key.className = needsKey ? 'main' : '';
     key.href = `${state.door}?to=key`;
-    door.hidden = !quiet || away || Boolean(needsKey);
+    door.hidden = !quiet || away || Boolean(needsKey && state.page);
     door.href = state.door;
     undo.hidden = !quiet || !state.undo;
     undo.textContent = redo ? 'Redo' : 'Undo';
