@@ -66,12 +66,11 @@ function whole({ 'if-none-match': tag, 'if-modified-since': since, range, ...hea
   return { ...headers, 'accept-encoding': 'identity' };
 }
 
-// The app's headers for another body: rawHeaders is name, value, name, value, so the pairs that described the old body
-// are dropped.
-function rewritten(rawHeaders, body) {
-  const old = /^(content-length|transfer-encoding|etag|last-modified)$/i;
-  return [...rawHeaders.filter((_, i) => !old.test(rawHeaders[i - (i % 2)])), 'Content-Length', String(body.length)];
-}
+// rawHeaders is name, value, name, value.
+const without = (rawHeaders, names) => rawHeaders.filter((_, i) => !names.test(rawHeaders[i - (i % 2)]));
+
+// The app's headers for another body.
+const rewritten = (rawHeaders, body) => [...without(rawHeaders, /^(content-length|transfer-encoding|etag|last-modified)$/i), 'Content-Length', String(body.length)];
 
 // Every other byte stays as it was: latin1 is one character for each. What has no head or no end gets both at the end.
 function withBar(body) {
@@ -156,27 +155,33 @@ module.exports = function front({ app, teamPort, hash, beside }) {
 
   const wait = (res) => notice(res, 503, PHASES[app.phase] || PHASES.starting, { again: true });
 
+  // Behind the gate everything is for one person, and what is kept on the way would be there for the next one who asks.
+  // Next.js allows that for a page it has built. Its files with a hash in their name are the same for everybody.
+  const forVisitor = (req, rawHeaders) => (tickets && !req.url.startsWith('/_next/static/')
+    ? [...without(rawHeaders, /^cache-control$/i), 'Cache-Control', 'private, no-store'] : rawHeaders);
+
   // Everything goes on as it came, but a page somebody opens: it gets the bar.
   async function pass(req, res) {
     const port = await app.port(res);
     if (res.destroyed) return undefined;
     if (!port) return wait(res);
     const opened = hasBar && opensPage(req);
-    const headers = forApp(opened ? whole(req.headers) : req.headers);
-    const up = http.request({ host: '127.0.0.1', port, method: req.method, path: req.url, headers, agent: false }, (answer) => {
+    const sent = forApp(opened ? whole(req.headers) : req.headers);
+    const up = http.request({ host: '127.0.0.1', port, method: req.method, path: req.url, headers: sent, agent: false }, (answer) => {
       const kind = answer.headers;
+      const headers = forVisitor(req, answer.rawHeaders);
       if (opened && /^text\/html/i.test(kind['content-type']) && !kind['content-disposition'] && /^(identity)?$/i.test(kind['content-encoding'] || '')) {
         const parts = [];
         answer.on('data', (part) => parts.push(part));
         answer.on('error', () => res.destroy());
         answer.on('end', () => {
           const body = withBar(Buffer.concat(parts));
-          res.writeHead(answer.statusCode, answer.statusMessage, rewritten(answer.rawHeaders, body));
+          res.writeHead(answer.statusCode, answer.statusMessage, rewritten(headers, body));
           res.end(body);
         });
         return;
       }
-      res.writeHead(answer.statusCode, answer.statusMessage, answer.rawHeaders);
+      res.writeHead(answer.statusCode, answer.statusMessage, headers);
       answer.pipe(res);
       answer.on('error', () => res.destroy());
     });

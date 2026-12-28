@@ -24,6 +24,8 @@ const PAGE = 'https://stackrun.example.test/trials/1';
 const DOOR = 'https://stackrun.example.test/api/v1/trials/1/team';
 const HOUR = 3600000;
 const HTML = '<!DOCTYPE html>\n<html lang="en"><head><title>Expense tracker</title></head>\n<body><h1>é</h1>\n</body></html>\n';
+// What Next.js says of a file whose name changes with what is in it.
+const FOREVER = 'public, max-age=31536000, immutable';
 const LINE = '<script src="/_stack/bar.js" defer></script>\n</body>';
 
 const ticket = (change, { hash = HASH, use = 'stackrun app v1' } = {}) => seal(hash, {
@@ -47,6 +49,8 @@ async function open({ gate = true, hash = gate ? HASH : '', beside = 'cs-app.exa
       if (req.url === '/script.js') return res.writeHead(200, { 'content-type': 'text/javascript', 'content-encoding': 'gzip' }).end(zlib.gzipSync('x()'));
       if (req.url === '/download') return res.writeHead(200, { ...html, 'content-disposition': 'attachment' }).end(HTML);
       if (req.url === '/not-there') return res.writeHead(404, html).end(HTML);
+      if (req.url.startsWith('/_next/static/')) return res.writeHead(200, { 'content-type': 'text/css', 'cache-control': FOREVER }).end('a{}');
+      if (req.url === '/built') return res.writeHead(200, { ...html, 'cache-control': 's-maxage=31536000' }).end(HTML);
       if (req.url.startsWith('/api/')) return res.writeHead(200, { 'content-type': 'application/json' }).end('{"ok":true}');
       return res.writeHead(200, html).end(HTML);
     });
@@ -357,6 +361,20 @@ test('a page of the app carries the bar and is otherwise as the app sent it', as
     assert.match(wait.d, words);
     assert.match(wait.d, /http-equiv="refresh"/);
   }
+});
+
+test('nothing behind the gate is kept on the way, but the files that are the same for everybody', async () => {
+  const w = await open();
+  const cookie = await w.enter();
+  const kept = async (url, headers) => (await w.call(url, { headers: { cookie, ...headers } })).h['cache-control'];
+  assert.equal(await kept('/built', browser), 'private, no-store', 'a page');
+  assert.equal(await kept('/built', { accept: '*/*' }), 'private, no-store', 'the same, asked for by the app itself');
+  assert.equal(await kept('/api/expenses?month=2026-12'), 'private, no-store', 'data');
+  assert.equal(await kept('/_next/static/a.css'), FOREVER);
+  for (const server of [w.front, w.app, w.teamServer]) await close(server);
+  // Without a gate the app decides.
+  await open({ gate: false });
+  assert.equal((await world.call('/built', { headers: browser })).h['cache-control'], 's-maxage=31536000');
 });
 
 test('an app without a team beside it has no gate and no bar', async () => {
