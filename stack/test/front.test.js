@@ -521,19 +521,19 @@ test('the bar says that the dollar is used up and leads to the key page', async 
   const page = visit(w, await w.enter());
   await page.open();
   assert.equal(page.find('Use your own key').href, `${DOOR}?to=key`);
-  for (const [trouble, words] of [['dollar', /included AI dollar is used up/], ['refused', /key was refused/], ['no money', /no money/]]) {
+  for (const [trouble, words, link] of [['dollar', /included AI dollar is used up/, 'Use your own key'], ['refused', /key was refused/, 'Your AI key'], ['no money', /no money/, 'Your AI key']]) {
     w.team = { loaded: true, key: trouble === 'dollar' ? 'included' : 'own', trouble };
     await page.pass(30);
     assert.match(page.text(), words, trouble);
-    assert.equal(page.find('Use your own key').href, `${DOOR}?to=key`, trouble);
+    assert.equal(page.find(link).href, `${DOOR}?to=key`, trouble);
   }
   w.team = { loaded: true, key: 'own', trouble: 'not started' };
   await page.pass(30);
   assert.match(page.text(), /not started yet/);
   w.team = { loaded: true, key: 'own', trouble: null };
   await page.pass(30);
-  assert.doesNotMatch(page.text(), /dollar|refused|money|started/);
-  assert.ok(page.find('Use your own key'));
+  assert.doesNotMatch(page.text(), /dollar|refused|money|started|Use your own key/);
+  assert.ok(page.find('Your AI key'));
 });
 
 test('undo is offered only when there is something to undo', async () => {
@@ -606,6 +606,10 @@ test('the bar says that a change is in, and shows it when asked', async () => {
   w.team.trouble = 'dollar';
   await after.pass(30);
   assert.ok(after.find('Show it') && after.find('Use your own key'));
+  assert.match(after.text(), /The app has changed\. The included AI dollar is used up\./);
+  w.change = { ...w.change, busy: true, version: 2 };
+  await after.pass(30);
+  assert.match(after.text(), /A change is being put in\. The included AI dollar is used up\./);
   w.call = async () => { throw new TypeError('no answer'); };
   await after.pass(3600);
   assert.equal(after.find('Show it'), undefined);

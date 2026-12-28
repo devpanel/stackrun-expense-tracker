@@ -37,6 +37,8 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
 [hidden] { display: none; }
 @media (max-width: 480px) {
   div { padding: 0 8px; column-gap: 6px; font-size: 13px; }
+  /* What it says stays beside the time, in two lines where it is long. */
+  span { max-width: calc(100% - 80px); }
   a, button { padding: 0 5px; }
   .main { margin-left: 2px; padding: 0 9px; }
 }`;
@@ -61,7 +63,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
   const time = make('time', '', { role: 'timer' });
   const note = make('span', '', { role: 'status' });
   const links = make('nav');
-  const key = make('a', 'Use your own key');
+  const key = make('a');
   const undo = make('button');
   const yes = make('button', 'Yes');
   const no = make('button', 'No');
@@ -100,18 +102,21 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
 
     time.textContent = over ? 'Your trial time is over.' : `${Math.ceil(left / 60000)} min left`;
     time.className = left <= SOON ? 'soon' : '';
-    if (over) note.textContent = '';
-    else if (asks) note.textContent = `${redo ? 'Bring the change back?' : 'Undo the last change?'} Your expenses stay.`;
-    else if (words) note.textContent = words;
-    else if (changed) note.textContent = 'The app has changed.';
-    else if (state.busy) note.textContent = 'A change is being put in.';
-    else if (away) note.textContent = 'Your AI team is away. The app goes on without it.';
-    else if (state.trouble === 'not started') note.textContent = 'Your AI team has not started yet. It tries again.';
-    else note.textContent = needsKey || '';
+    let says = '';
+    if (asks) says = `${redo ? 'Bring the change back?' : 'Undo the last change?'} Your expenses stay.`;
+    else if (words) says = words;
+    else if (changed) says = 'The app has changed.';
+    else if (state.busy) says = 'A change is being put in.';
+    else if (away) says = 'Your AI team is away. The app goes on without it.';
+    else if (state.trouble === 'not started') says = 'Your AI team has not started yet. It tries again.';
+    // Whatever else there is to say: the way to another key does not stand there without its reason.
+    if (needsKey && !asks) says = `${says} ${needsKey}`.trim();
+    note.textContent = over ? '' : says;
     note.hidden = !note.textContent;
 
     // On a phone there is no room for it beside "Show it", so then it is there only when it is needed.
     key.hidden = !quiet || away || (changed && !needsKey);
+    key.textContent = state.key === 'own' ? 'Your AI key' : 'Use your own key';
     key.className = needsKey && !changed ? 'main' : '';
     key.href = `${state.door}?to=key`;
     door.hidden = !quiet || away || Boolean(needsKey);
