@@ -145,3 +145,10 @@ test('the team is one of five, on the one model of the key, and nobody in it hir
   const words = fs.readdirSync(company, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).flatMap((e) => fs.readFileSync(path.join(e.parentPath, e.name), 'utf8').match(/{{\w+}}/g) ?? []);
   assert.deepEqual([...new Set(words)].sort(), ['{{app}}', '{{connection}}', '{{grant}}']);
 });
+
+test('the team tries a copy where only its own stack reaches it, and compares it with the version it was taken from', () => {
+  const told = (slug) => fs.readFileSync(path.join(ROOT, 'team', 'company', 'agents', slug, 'AGENTS.md'), 'utf8');
+  assert.match(told('qa-tester'), /`[^`]*npm run dev -- [^`]*--hostname 127\.0\.0\.1`/);
+  // Where stack/team.sh notes it.
+  assert.match(told('code-reviewer'), /\/var\/www\/html\/\.team\/work\/from`/);
+});

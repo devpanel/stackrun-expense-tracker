@@ -11,7 +11,7 @@ mkdir -p "$APP_ROOT/.logs" && cd "$APP_ROOT" || exit 1
 exec > >(trap '' TERM; sed -u 's#/invite/[A-Za-z0-9_-]*#/invite/***#g' | tee -a .logs/paperclip.log) 2>&1
 
 # The commit of paperclip-app that this team was tried with. It is fetched once: a stack that wakes up needs no GitHub.
-# From an empty .git each time, because a fetch that was cut off leaves locks behind.
+# From an empty .git each time, because a fetch that was cut off leaves locks behind. The 30 s between two tries are chosen.
 want=$(cat "$app/team/paperclip-app")
 until [ "$(git rev-parse HEAD 2> /dev/null)" = "$want" ]; do
   rm -rf .git

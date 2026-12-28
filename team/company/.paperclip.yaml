@@ -3,6 +3,8 @@
 # env: what an agent builds or tests shares a container's memory with Paperclip, and going over it would take all of it
 # down. npm hands this limit on to Node. Paperclip gives its agents no NODE_OPTIONS. And a command may take ten minutes, not
 # the two that Claude Code gives it: a hand-in needs that when it has to fetch packages.
+# maxTurnsPerRun and timeoutSec, half an hour, are chosen: an agent that goes in circles comes to an end. graceSec, its time
+# to close what it is doing then, is what Paperclip's own page gives a new agent.
 # Nobody hires: the owner's dollar is for the change. For the CEO, Paperclip asks for a note of who decided that.
 schema: paperclip/v1
 schemaVersion: 7
