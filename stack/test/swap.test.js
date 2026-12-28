@@ -147,6 +147,20 @@ test('takes nothing from a copy but the app', only, async () => {
   assert.match((await team('hand-in')).last, /^refused: /);
 });
 
+test('a link to a folder inside the app is handed in like a file', only, async () => {
+  await up();
+  await team('take');
+  fs.symlinkSync('src', w.file('.team/work/app/again'));
+  assert.match((await team('hand-in')).last, /^done: .*Changed: again\./);
+  inCopy('page.txt', 'version three');
+  const next = await team('hand-in');
+  assert.match(next.last, /^done: .*Changed: page\.txt\./, next.text);
+  // The same name that leads to another folder is a change.
+  fs.rmSync(w.file('.team/work/app/again'));
+  fs.symlinkSync('one', w.file('.team/work/app/again'));
+  assert.match((await team('hand-in')).last, /^done: .*Changed: again\./);
+});
+
 test('a copy that fails its tests or its build is never run', only, async () => {
   await up();
   await team('take');

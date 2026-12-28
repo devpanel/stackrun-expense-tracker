@@ -210,11 +210,14 @@ function filesOf(dir, at = '') {
   });
 }
 
+// What is in a file, or where a link leads: a link can lead to a folder, which cannot be read.
+const content = (file) => (fs.lstatSync(file).isSymbolicLink() ? `link ${fs.readlinkSync(file)}` : `file ${fs.readFileSync(file, 'latin1')}`);
+
 // Which files are not the same in two versions, by name.
 function difference(one, two) {
   const [a, b] = [one, two].map((n) => new Set(filesOf(folder(n))));
   return [...a.union(b)].filter((name) => !(a.has(name) && b.has(name)
-    && fs.readFileSync(path.join(folder(one), name)).equals(fs.readFileSync(path.join(folder(two), name))))).sort();
+    && content(path.join(folder(one), name)) === content(path.join(folder(two), name)))).sort();
 }
 
 const lock = (n) => fs.readFileSync(path.join(folder(n), 'package-lock.json'), 'utf8');
