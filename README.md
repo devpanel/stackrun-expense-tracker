@@ -33,7 +33,7 @@ bash stack/team.sh hand-in   # test it, build it, try it, and put it in the plac
 - its tests or its build fail, or it is killed because it takes too much memory,
 - it does not answer on a copy of the data, or in its place within five seconds,
 - the version before no longer works on the data after it, or no longer shows every expense as it was: then Undo would break the app. So a change may add to the stored data, and not rename or rewrite what is there,
-- a link in it leads out of the app, nothing in it is new, or it was made from a version that no longer runs.
+- a link in it leads out of the app, nothing in it is new, or it was made from a version that no longer runs. When the same change is in already, the answer is `done:`, so a team that was cut off can hand it in again.
 
 Only the files of the app are taken from the copy, without `node_modules` and `.next`. While the versions change places, visitors wait a few seconds and nobody is refused.
 
