@@ -2,8 +2,11 @@
 // The start of the app in its container: the first one, the next ones, and those of an app from before there was a stack.
 const test = require('node:test');
 const assert = require('node:assert');
+const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const http = require('node:http');
+const os = require('node:os');
+const path = require('node:path');
 const { world } = require('./world.js');
 
 const only = { timeout: 120000, skip: process.platform !== 'linux' && 'runs in DevPanel\'s image, see README.md' };
@@ -150,4 +153,31 @@ test('the app gets no secret of its container, and nobody outside reaches it pas
   assert.equal(await from(w.port), 'open');
   assert.equal(await from(env.PORT), 'closed');
   assert.equal(await from(w.port + 20), 'closed', 'nor does anybody hand in a change from outside');
+});
+
+test('the log is cut at the start and while the app runs, and goes on after it', only, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'log-'));
+  const file = (name) => path.join(dir, name);
+  for (const name of ['stack', 'bin', '.logs']) fs.mkdirSync(file(name));
+  fs.copyFileSync(path.join(__dirname, '../run.sh'), file('stack/run.sh'));
+  fs.writeFileSync(file('stack/main.js'), "setInterval(() => console.log('still here'), 200);\n");
+  // The five minutes between two looks at the log pass at once.
+  fs.writeFileSync(file('bin/sleep'), '#!/bin/sh\nexec /bin/sleep 0.2\n', { mode: 0o755 });
+  const long = 'what was said before\n'.repeat(300000); // 6 MB
+  fs.writeFileSync(file('.logs/app.log'), long);
+  const child = spawn('bash', ['stack/run.sh'], { cwd: dir, detached: true, stdio: 'ignore', env: { PATH: `${file('bin')}:${process.env.PATH}`, APP_ROOT: dir } });
+  try {
+    for (const when of ['at the start', 'while it runs']) {
+      let text = '';
+      for (let i = 0; i < 50 && !/still here\n$/.test(text); i += 1) {
+        await new Promise((ok) => setTimeout(ok, 100));
+        text = fs.statSync(file('.logs/app.log')).size < 1200000 ? fs.readFileSync(file('.logs/app.log'), 'utf8') : '';
+      }
+      assert.match(text, /^\[stack\] .* the log was over 5 MB: this is the last 1 MB of it\nwhat was said before\n/, when);
+      assert.match(text, /^[^\0]*still here\n$/, when);
+      fs.appendFileSync(file('.logs/app.log'), long);
+    }
+  } finally {
+    process.kill(-child.pid, 'SIGKILL');
+  }
 });
