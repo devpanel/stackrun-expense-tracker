@@ -162,6 +162,16 @@ test('a link to a folder inside the app is handed in like a file', only, async (
   assert.match((await team('hand-in')).last, /^done: .*Changed: again\./);
 });
 
+test('what Claude Code writes for itself into the copy is no part of the change', only, async () => {
+  await up();
+  await team('take');
+  inCopy('.claude/settings.local.json', '{}');
+  assert.match((await team('hand-in')).last, /^refused: nothing in it is new/);
+  inCopy('page.txt', 'version two');
+  assert.match((await team('hand-in')).last, /^done: .*Changed: page\.txt\./);
+  assert.ok(!fs.existsSync(w.file('.stack/versions/2/.claude')));
+});
+
 test('a copy that fails its tests or its build is never run', only, async () => {
   await up();
   await team('take');

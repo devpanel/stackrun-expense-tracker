@@ -195,8 +195,9 @@ async function serve() {
 
 // ---- a new version
 
-// The files of an app, but not what was made from them. Refuses, by its name, what could lead out of it.
-const MADE = ['node_modules', '.next', 'tsconfig.tsbuildinfo'];
+// The files of an app, but not what was made from them, nor what Claude Code keeps for itself in the folder it works in
+// (which commands it may run). Refuses, by its name, what could lead out of it.
+const MADE = ['node_modules', '.next', 'tsconfig.tsbuildinfo', '.claude'];
 function filesOf(dir, at = '') {
   return fs.readdirSync(path.join(dir, at), { withFileTypes: true }).flatMap((entry) => {
     const name = path.join(at, entry.name);
