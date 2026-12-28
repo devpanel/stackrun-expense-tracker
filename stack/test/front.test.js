@@ -269,10 +269,25 @@ test('the app never sees the front\'s cookie', async () => {
   assert.ok(!JSON.stringify(w.asked).includes(cookie.split('=')[1]));
 });
 
-function upgrade(w, cookie) {
+test('a page of another site, or of another app beside this one, cannot write into the app', async () => {
+  const w = await open();
+  const cookie = await w.enter();
+  const ask = async (method, site) => (await w.call('/api/expenses', { method, headers: { cookie, ...(site && { 'sec-fetch-site': site }) } })).s;
+  for (const site of ['same-site', 'cross-site']) {
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) assert.equal(await ask(method, site), 403, `${method} ${site}`);
+    assert.doesNotMatch(await upgrade(w, cookie, site), /101/, `a socket, ${site}`);
+  }
+  assert.deepEqual(w.asked, []);
+  // A link that leads here from elsewhere does, and the app's own pages write. A program does not say where it comes from.
+  for (const method of ['GET', 'HEAD', 'OPTIONS']) assert.equal(await ask(method, 'cross-site'), 200, method);
+  for (const site of ['same-origin', 'none', undefined]) assert.equal(await ask('POST', site), 200, site);
+  assert.match(await upgrade(w, cookie, 'same-origin'), /101/);
+});
+
+function upgrade(w, cookie, site) {
   return new Promise((ok) => {
     let text = '';
-    const socket = net.connect(w.port, '127.0.0.1', () => socket.write(`GET /ws HTTP/1.1\r\nHost: a\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n${cookie && `Cookie: ${cookie}\r\n`}\r\n`));
+    const socket = net.connect(w.port, '127.0.0.1', () => socket.write(`GET /ws HTTP/1.1\r\nHost: a\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n${cookie && `Cookie: ${cookie}\r\n`}${site ? `Sec-Fetch-Site: ${site}\r\n` : ''}\r\n`));
     socket.on('data', (part) => {
       if (!text) socket.write('ping');
       text += part;

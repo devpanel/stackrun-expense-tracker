@@ -50,6 +50,10 @@ function json(res, status, value) {
 // A page that a person opens in a tab: not what the app's own script or a frame asks for.
 const opensPage = (req) => req.method === 'GET' && /text\/html/.test(req.headers.accept) && !/^(i?frame|embed|object)$/.test(req.headers['sec-fetch-dest']);
 
+// Asked for by a page of another site, or of another app beside this one: to that one the browser even adds our cookie. It
+// says so by itself; a program says nothing.
+const isForeign = (req) => /^(same|cross)-site$/.test(req.headers['sec-fetch-site']);
+
 // The visitor's headers for the app, without our cookie.
 function forApp(headers) {
   const { cookie, ...sent } = headers;
@@ -190,6 +194,7 @@ module.exports = function front({ app, teamPort, hash, beside }) {
       if (Object.hasOwn(own, name)) return own[name](req, res, visitor);
       return notice(res, 404, ['Not found', 'There is nothing at this address.']);
     }
+    if (isForeign(req) && !/^(GET|HEAD|OPTIONS)$/.test(req.method)) return notice(res, 403, ['Nothing was changed', 'Only the app\'s own pages can write into it.']);
     if (visitor) return pass(req, res);
     const entered = tickets.entered();
     const words = entered && entered.end <= Date.now()
@@ -209,7 +214,7 @@ module.exports = function front({ app, teamPort, hash, beside }) {
   // WebSockets: send the request on, without our cookie, and join the two connections.
   server.on('upgrade', async (req, socket, head) => {
     socket.on('error', () => socket.destroy());
-    const port = visitorOf(req) && await app.port();
+    const port = !isForeign(req) && visitorOf(req) && await app.port();
     if (!port) { socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n', () => socket.destroy()); return; }
     const up = net.connect(port, '127.0.0.1', () => {
       let lines = `${req.method} ${req.url} HTTP/1.1\r\n`;
