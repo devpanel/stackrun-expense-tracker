@@ -123,7 +123,7 @@ module.exports = function front({ app, teamPort, hash, beside }) {
 
   const own = {
     async ready(req, res) {
-      const ready = app.phase === 'running' && (!beside || (await team()).there);
+      const ready = !tickets?.broken && app.phase === 'running' && (!beside || (await team()).there);
       json(res, ready ? 200 : 503, { ready });
     },
     ...(tickets && {

@@ -292,6 +292,9 @@ test('a damaged checksum of the owner token lets nobody in, and the log says why
       assert.equal((await w.call('/_stack/state', { headers: { cookie } })).s, 403, hash);
     }
     for (const value of [ticket(), ticket({}, { hash }), ticket({ t: hash }, { hash })]) assert.equal((await w.call(`/_stack/enter?t=${value}`)).s, 403, hash);
+    // DevPanel hands out what is ready, and replaces what is not.
+    const ready = await w.call('/_stack/ready');
+    assert.deepEqual([ready.s, ready.d], [503, '{"ready":false}'], hash);
     assert.deepEqual(w.asked, []);
     for (const server of [w.front, w.app, w.teamServer]) await close(server);
   }
