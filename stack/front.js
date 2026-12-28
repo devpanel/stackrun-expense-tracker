@@ -153,7 +153,7 @@ module.exports = function front({ app, teamPort, hash, beside }) {
 
   // Everything goes on as it came, but a page somebody opens: it gets the bar.
   async function pass(req, res) {
-    const port = await app.port();
+    const port = await app.port(res);
     if (res.destroyed) return undefined;
     if (!port) return wait(res);
     const opened = hasBar && opensPage(req);

@@ -5,7 +5,7 @@ A small expense tracker that runs as soon as it is deployed. An AI team wrote it
 | Folder | What is in it |
 |---|---|
 | `app/` | the app itself: Next.js, React, SQLite. [Its own README](app/README.md) says how to work on it |
-| `stack/` | one Node.js program without packages that runs beside the app in its container: it meets every visitor, keeps the app running, and draws the bar on top of it |
+| `stack/` | one Node.js program without packages that runs beside the app in its container: it meets every visitor, keeps the app running, draws the bar on top of it, and puts the changes of the team in |
 | `.devpanel/` | what DevPanel starts |
 
 ## Set it up
@@ -13,9 +13,29 @@ A small expense tracker that runs as soon as it is deployed. An AI team wrote it
 Create a project in DevPanel of type Node.js with this repository as its source, and an application in it with the image `devpanel/nodejs:24-base`, 1 CPU and 2 GB of memory. It needs no database, no key and no other app. Open its address: for about a minute, the first time only, it says "Expense tracker is being set up", then the app opens by itself.
 
 - **Data.** The expenses are in `.stack/data/`, over restarts, pauses and new deployments. An app that was made before there was this folder had them in `data/`: they move at the first start. A new app begins with sample expenses for this month and the one before, put in once.
-- **A new commit** is taken at the next start: deploy it, then press **Pause** and **Unpause**. Only what is new in `app/` is built.
+- **A new commit** is taken at the next start: deploy it, then press **Pause** and **Unpause**. Only what is new in `app/` is built, beside the app that runs, and tried before it takes over. While a change of the team is in, a new commit waits: `.logs/app.log` says so.
 - **Who can see it.** Anybody who has the address can read and change the expenses. Switch **Basic authentication** on for the application if that is not wanted. An app that StackRun started opens only for the person who started it.
 - **When something is wrong,** the end of `.logs/app.log` in the code editor says what; the app's page "Logs" in DevPanel shows the same.
+
+## How the team changes the app
+
+The team works in a copy, never in the app that runs. Two commands, both run in the team's container:
+
+```sh
+bash stack/team.sh take      # the source of the running version, into .team/work/app
+bash stack/team.sh hand-in   # test it, build it, try it, and put it in the place of the running version
+```
+
+`hand-in` takes about a minute, and longer when it brings a new package: run it with a time limit of ten minutes. Its last line begins with `done:` or with `refused:` and the reason. A refused change leaves everything as it was. It is refused when
+
+- its tests or its build fail, or it is killed because it takes too much memory,
+- it does not answer on a copy of the data, or in its place within five seconds,
+- the version before no longer works on the data after it, or no longer shows every expense as it was: then Undo would break the app. So a change may add to the stored data, and not rename or rewrite what is there,
+- a link in it leads out of the app, nothing in it is new, or it was made from a version that no longer runs.
+
+Only the files of the app are taken from the copy, without `node_modules` and `.next`. While the versions change places, visitors wait a few seconds and nobody is refused.
+
+**Undo** in the bar puts the version before in its place again, with the data as it is now, and then offers the change once more. It goes back one change. What was running when the container was killed is found again at the next start: `.stack/versions/` holds the running version and the one before, `.stack/state.json` says which is which.
 
 ## What the container is told
 
@@ -30,11 +50,11 @@ The app itself gets none of the container's settings, only its port and where it
 
 ## Tests
 
-`stack/test/front.test.js` runs on any computer: `node --test stack/test/front.test.js`. The others start programs as DevPanel's image has them, so all of them together run in it:
+`stack/test/front.test.js` runs on any computer: `node --test stack/test/front.test.js`. The others start programs as DevPanel's image has them, so all of them together run in it, in about five minutes:
 
 ```sh
 docker run --rm --init --network none -v "$PWD:/src:ro" -w /src --entrypoint node \
-  devpanel/nodejs:24-base --test stack/test/*.test.js
+  devpanel/nodejs:24-base --test --test-concurrency=1 stack/test/*.test.js
 ```
 
 The app's own tests are run in `app/`, with `npm test`.

@@ -10,9 +10,21 @@ const path = require('node:path');
 
 const REPO = path.join(__dirname, '../..');
 
+// Its packages are folders beside it, so that npm needs no network.
+const withPackages = (...names) => {
+  const each = (f) => Object.fromEntries(names.flatMap(f));
+  const all = { name: 'small', version: '1.0.0', dependencies: each((name) => [[name, `file:${name}`]]) };
+  return {
+    'package.json': JSON.stringify({ ...all, type: 'module', scripts: { test: 'node test.js', build: 'node build.js', start: 'node server.js' } }),
+    'package-lock.json': JSON.stringify({
+      name: 'small', version: '1.0.0', lockfileVersion: 3, packages: { '': all, ...each((name) => [[name, { version: '1.0.0' }], [`node_modules/${name}`, { resolved: name, link: true }]]) },
+    }),
+    ...each((name) => [[`${name}/package.json`, JSON.stringify({ name, version: '1.0.0' })]]),
+  };
+};
+
 const FILES = {
-  'package.json': JSON.stringify({ name: 'small', version: '1.0.0', type: 'module', scripts: { test: 'node test.js', build: 'node build.js', start: 'node server.js' } }),
-  'package-lock.json': JSON.stringify({ name: 'small', version: '1.0.0', lockfileVersion: 3, packages: { '': { name: 'small', version: '1.0.0' } } }),
+  ...withPackages('one'),
   'page.txt': 'version one',
   'test.js': "console.log('tests are good');\n",
   'build.js': "import fs from 'node:fs';\nfs.mkdirSync('.next', { recursive: true });\nfs.copyFileSync('page.txt', '.next/page.txt');\n",
@@ -39,7 +51,7 @@ http.createServer(async (req, res) => {
 `,
 };
 
-module.exports = function world(port) {
+function world(port) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stack-'));
   const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.test', '-c', 'init.defaultBranch=main', ...args], { cwd: dir, stdio: 'pipe' });
   const w = { dir, port, log: '' };
@@ -51,12 +63,13 @@ module.exports = function world(port) {
   for (const name in FILES) w.write(`app/${name}`, FILES[name]);
   fs.cpSync(path.join(REPO, 'app/src/lib'), w.file('app/src/lib'), { recursive: true });
   fs.copyFileSync(path.join(REPO, '.gitignore'), w.file('.gitignore'));
+  fs.cpSync(path.join(REPO, 'stack'), w.file('stack'), { recursive: true });
   git('init', '-q');
   w.commit();
 
   // `require`: a file that is loaded into the program first.
   w.start = (env = {}, require) => {
-    const child = spawn(process.execPath, [...(require ? ['--require', require] : []), path.join(REPO, 'stack/main.js')], {
+    const child = spawn(process.execPath, [...(require ? ['--require', require] : []), 'stack/main.js'], {
       cwd: dir, env: { PATH: process.env.PATH, HOME: process.env.HOME, PORT: port, DP_HOSTNAME: 'app.example.test', ...env },
     });
     child.stdout.on('data', (part) => { w.log += part; });
@@ -65,11 +78,11 @@ module.exports = function world(port) {
     w.child = child;
   };
   w.kill = async () => { w.child.kill('SIGKILL'); await w.gone; };
-  // Everything of this world, as when its container is killed.
+  // All programs of the app's container, as when it is killed.
   w.end = async () => {
     await w.kill();
     for (const pid of fs.readdirSync('/proc').filter((name) => /^\d+$/.test(name))) {
-      try { if (fs.readlinkSync(`/proc/${pid}/cwd`).startsWith(dir)) process.kill(Number(pid), 'SIGKILL'); } catch { /* gone, or not ours */ }
+      try { if (fs.readlinkSync(`/proc/${pid}/cwd`).startsWith(w.file('.stack'))) process.kill(Number(pid), 'SIGKILL'); } catch { /* gone, or not ours */ }
     }
   };
 
@@ -103,4 +116,6 @@ module.exports = function world(port) {
   };
   w.list = async (month) => (await w.call(`/api/expenses?month=${month}`)).json().expenses;
   return w;
-};
+}
+
+module.exports = { world, withPackages };

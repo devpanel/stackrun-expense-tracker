@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const http = require('node:http');
-const world = require('./world.js');
+const { world } = require('./world.js');
 
 const only = { timeout: 120000, skip: process.platform !== 'linux' && 'runs in DevPanel\'s image, see README.md' };
 let w;
@@ -149,4 +149,5 @@ test('the app gets no secret of its container, and nobody outside reaches it pas
   const from = (port) => new Promise((ok) => { http.get({ host: '127.0.0.2', port, agent: false }, () => ok('open')).on('error', () => ok('closed')); });
   assert.equal(await from(w.port), 'open');
   assert.equal(await from(env.PORT), 'closed');
+  assert.equal(await from(w.port + 20), 'closed', 'nor does anybody hand in a change from outside');
 });
