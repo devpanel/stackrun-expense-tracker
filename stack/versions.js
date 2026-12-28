@@ -446,7 +446,7 @@ module.exports = {
   handIn,
   undo,
   get phase() { return phase; },
-  change: () => ({ undo: busy || !state.other ? null : (state.redo && 'redo') || 'undo', busy: busy > 0 }),
+  change: () => ({ undo: busy || !state.other ? null : (state.redo && 'redo') || 'undo', busy: busy > 0, version: state.running }),
   // Where the running version answers this request, or null.
   async port(res) {
     while (!current) if (!await answering()) return null;

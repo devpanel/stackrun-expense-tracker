@@ -66,11 +66,12 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
   const yes = make('button', 'Yes');
   const no = make('button', 'No');
   const door = make('a', 'Change it with your AI team');
+  const fresh = make('button', 'Show it');
   const back = make('a', 'Back to StackRun');
-  door.className = 'main';
+  fresh.className = 'main';
   back.className = 'main';
   yes.className = 'main';
-  links.append(undo, no, yes, key, door, back);
+  links.append(undo, no, yes, key, door, fresh, back);
   strip.append(time, note, links);
   const shadow = host.attachShadow({ mode: 'open' });
   shadow.adoptedStyleSheets = [sheet(look)];
@@ -80,6 +81,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
   new ResizeObserver(() => room.replaceSync(`:root{--stack-bar:${strip.offsetHeight}px}`)).observe(strip);
 
   let state = null;
+  let version; // the one this page is of
   // The end by this browser's steady clock, from the seconds the front says are left: the visitor's clock plays no part.
   let end = null;
   let asks = false; // "Undo the last change?" waits for an answer
@@ -93,6 +95,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
     const away = state.team === 'away';
     const needsKey = !away && KEY_TROUBLE[state.trouble];
     const quiet = !over && !asks;
+    const changed = state.version !== version;
     const redo = state.undo === 'redo';
 
     time.hidden = end === null;
@@ -101,6 +104,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
     if (over) note.textContent = '';
     else if (asks) note.textContent = `${redo ? 'Bring the change back?' : 'Undo the last change?'} Your expenses stay.`;
     else if (words) note.textContent = words;
+    else if (changed) note.textContent = 'The app has changed.';
     else if (state.busy) note.textContent = 'A change is being put in.';
     else if (away) note.textContent = 'Your AI team is away. The app goes on without it.';
     else if (state.trouble === 'not started') note.textContent = 'Your AI team has not started yet. It tries again.';
@@ -108,11 +112,14 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
     note.hidden = !note.textContent;
 
     // The way to the key page leads through StackRun, which does not know a team that was made in DevPanel's console.
-    key.hidden = !quiet || away || !state.page;
-    key.className = needsKey ? 'main' : '';
+    // On a phone there is no room for it beside "Show it", so then it is there only when it is needed.
+    key.hidden = !quiet || away || !state.page || (changed && !needsKey);
+    key.className = needsKey && !changed ? 'main' : '';
     key.href = `${state.door}?to=key`;
     door.hidden = !quiet || away || Boolean(needsKey && state.page);
+    door.className = changed ? '' : 'main';
     door.href = state.door;
+    fresh.hidden = !quiet || !changed;
     undo.hidden = !quiet || !state.undo;
     undo.textContent = redo ? 'Redo' : 'Undo';
     yes.hidden = over || !asks;
@@ -134,6 +141,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
       if (answer.status === 403 && state) end = performance.now();
       if (answer.ok) {
         state = await answer.json();
+        version ??= state.version;
         end = state.left === null ? null : performance.now() + state.left * 1000;
         asks &&= Boolean(state.undo);
       }
@@ -146,6 +154,8 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
     if (end === null || end > performance.now()) next = setTimeout(check, EVERY);
   }
 
+  // Only when asked: somebody may be typing.
+  fresh.addEventListener('click', () => location.reload());
   undo.addEventListener('click', () => {
     words = '';
     asks = true;

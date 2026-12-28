@@ -38,7 +38,7 @@ const close = (server) => { server.closeAllConnections(); return new Promise((ok
 // One world for each test: the app, the team and the front, all on ports of their own.
 let world;
 async function open({ gate = true, hash = gate ? HASH : '', beside = 'cs-app.example.test' } = {}) {
-  const w = { asked: [], change: { undo: null, busy: false }, undone: 'done', phase: 'running' };
+  const w = { asked: [], change: { undo: null, busy: false, version: 1 }, undone: 'done', phase: 'running' };
   world = w;
   w.app = http.createServer((req, res) => {
     let body = '';
@@ -536,12 +536,12 @@ test('undo is offered only when there is something to undo', async () => {
   const page = visit(w, cookie);
   await page.open();
   assert.equal(page.find('Undo'), undefined);
-  w.change = { undo: null, busy: true };
+  w.change = { ...w.change, busy: true };
   await page.pass(30);
   assert.match(page.text(), /change is being put in/);
   assert.equal(page.find('Undo'), undefined);
 
-  w.change = { undo: 'undo', busy: false };
+  w.change = { ...w.change, undo: 'undo', busy: false };
   await page.pass(30);
   await page.press('Undo');
   assert.match(page.text(), /Undo the last change\? Your expenses stay\./);
@@ -552,7 +552,7 @@ test('undo is offered only when there is something to undo', async () => {
   assert.equal(w.undos, 1);
   assert.equal(page.reloads, 1);
 
-  w.change = { undo: 'redo', busy: false };
+  w.change = { ...w.change, undo: 'redo' };
   const after = visit(w, cookie);
   await after.open();
   w.undone = 'failed';
@@ -572,4 +572,35 @@ test('undo is offered only when there is something to undo', async () => {
     w.undone = answer;
     assert.equal(await post({ 'sec-fetch-site': 'same-origin' }), status, answer);
   }
+});
+
+test('the bar says that a change is in, and shows it when asked', async () => {
+  const w = await open();
+  const cookie = await w.enter();
+  const page = visit(w, cookie);
+  await page.open();
+  w.change = { undo: null, busy: true, version: 1 };
+  await page.pass(30);
+  assert.equal(page.find('Show it'), undefined);
+
+  w.change = { undo: 'undo', busy: false, version: 2 };
+  await page.pass(60);
+  assert.match(page.text(), /The app has changed\./);
+  assert.ok(page.find('Undo') && page.find('Change it with your AI team'));
+  assert.equal(page.reloads, 0, 'somebody may be typing');
+  await page.press('Show it');
+  assert.equal(page.reloads, 1);
+
+  // The page as it is now has nothing to show.
+  const after = visit(w, cookie);
+  await after.open();
+  assert.doesNotMatch(after.text(), /changed|Show it/);
+  // The way to another key stays, and at the end only the way back.
+  w.change = { undo: 'redo', busy: false, version: 1 };
+  w.team.trouble = 'dollar';
+  await after.pass(30);
+  assert.ok(after.find('Show it') && after.find('Use your own key'));
+  w.call = async () => { throw new TypeError('no answer'); };
+  await after.pass(3600);
+  assert.equal(after.find('Show it'), undefined);
 });
