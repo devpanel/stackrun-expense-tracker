@@ -215,11 +215,11 @@ function filesOf(dir, at = '') {
 // What is in a file, or where a link leads: a link can lead to a folder, which cannot be read.
 const content = (file) => (fs.lstatSync(file).isSymbolicLink() ? `link ${fs.readlinkSync(file)}` : `file ${fs.readFileSync(file, 'latin1')}`);
 
-// Which files are not the same in two versions, by name.
+// Which files are not the same in two folders with an app, by name.
 function difference(one, two) {
-  const [a, b] = [one, two].map((n) => new Set(filesOf(folder(n))));
+  const [a, b] = [one, two].map((dir) => new Set(filesOf(dir)));
   return [...a.union(b)].filter((name) => !(a.has(name) && b.has(name)
-    && content(path.join(folder(one), name)) === content(path.join(folder(two), name)))).sort();
+    && content(path.join(one, name)) === content(path.join(two, name)))).sort();
 }
 
 const lock = (n) => fs.readFileSync(path.join(folder(n), 'package-lock.json'), 'utf8');
@@ -314,7 +314,7 @@ async function change(source, tell, team, next) {
   const n = Math.max(state.running, state.other ?? 0) + 1;
   try {
     await copyApp(source, n);
-    const changed = difference(state.running, n);
+    const changed = difference(folder(state.running), folder(n));
     if (team && !changed.length) throw new Error('nothing in it is new');
     await build(n, tell, team);
     tell('trying it on a copy of the data');
@@ -343,11 +343,14 @@ async function handIn(from, tell) {
   if (busy) tell('it waits for the one before it');
   try {
     return await inTurn(async () => {
+      const at = `See it at https://${process.env.DP_HOSTNAME}/`;
+      // The team hands in again what it was not told of: its pod ended when the change was in.
+      if (from !== state.running && !difference(path.resolve(HANDED_IN), folder(state.running)).length) return `done: version ${state.running} runs, with this change in it already. ${at}`;
       if (from !== state.running) throw new Error(`the copy was taken from version ${from} and version ${state.running} runs now. Take it again and put your change into that`);
       const changed = await change(HANDED_IN, tell, true, () => ({ other: from, redo: false }));
       const names = changed.length > 8 ? `${changed.slice(0, 8).join(', ')} and ${changed.length - 8} more` : changed.join(', ');
       log(`a change of the team is in: ${names}`);
-      return `done: version ${state.running} runs now. Changed: ${names}. See it at https://${process.env.DP_HOSTNAME}/`;
+      return `done: version ${state.running} runs now. Changed: ${names}. ${at}`;
     });
   } catch (error) {
     log(`a change of the team was refused: ${error.message}`);

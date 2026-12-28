@@ -98,12 +98,14 @@ test('two hand-ins go in one after the other', only, async () => {
   await team('take');
   inCopy('page.txt', 'version two');
   const first = team('hand-in');
-  await w.until('the first is at work', async () => (await state()).busy);
+  await w.until('the first is copied', async () => fs.existsSync(w.file('.stack/versions/2/node_modules')));
+  assert.ok((await state()).busy);
   assert.equal((await state()).undo, null);
+  inCopy('page.txt', 'another version two');
   assert.equal(await undo(), 409, 'no undo meanwhile');
   const [one, two] = await Promise.all([first, team('hand-in')]);
   assert.match(one.last, /^done: /);
-  // It waited, and was made from a version that does not run any more.
+  // It waited, and is another change of a version that does not run any more.
   assert.match(two.text, /waits for the one before it/);
   assert.match(two.last, /^refused: .*version 1.*version 2 runs/);
   assert.equal(await page(), 'version two');
@@ -115,6 +117,27 @@ test('two hand-ins go in one after the other', only, async () => {
   inCopy('page.txt', 'version three');
   assert.equal((await team('hand-in')).code, 0);
   assert.equal(await page(), 'version three');
+});
+
+test('a change that is in already is answered with done', only, async () => {
+  await up();
+  await team('take');
+  inCopy('page.txt', 'version two');
+  assert.match((await team('hand-in')).last, /^done: /);
+  // As after a pod that ended when the change was in and the team had not heard of it.
+  w.write('.team/work/from', '1\n');
+  const again = await team('hand-in');
+  assert.equal(again.code, 0, again.text);
+  assert.match(again.last, /^done: version 2 runs, with this change in it/);
+  assert.equal((await state()).version, 2);
+  assert.equal((await state()).undo, 'undo', 'the version before is still there');
+  assert.equal(fs.readFileSync(w.file('.team/work/from'), 'utf8'), '2\n');
+  // Undone, it is a change like any other again.
+  await undo();
+  await w.until('undone', async () => await page() === 'version one');
+  w.write('.team/work/from', '2\n');
+  assert.match((await team('hand-in')).last, /^refused: .*version 2/);
+  assert.equal(await page(), 'version one');
 });
 
 test('takes nothing from a copy but the app', only, async () => {

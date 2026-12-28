@@ -9,8 +9,9 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const run = (command, cwd, ...args) => spawnSync(command, args, { cwd, encoding: 'utf8' });
+// The folder can belong to somebody else: README.md hands it to a container.
 const git = (cwd, ...args) => {
-  const r = run('git', cwd, '-c', 'user.name=Marlowe Quill', '-c', 'user.email=marlowe@maker.test', '-c', 'core.autocrlf=false', ...args);
+  const r = run('git', cwd, '-c', 'safe.directory=*', '-c', 'user.name=Marlowe Quill', '-c', 'user.email=marlowe@maker.test', '-c', 'core.autocrlf=false', ...args);
   assert.equal(r.status, 0, r.stderr);
   return r.stdout.trim();
 };
