@@ -96,6 +96,18 @@ test('fetches a version once, waits for GitHub, and takes the next one over what
   assert.equal(fs.readFileSync(kept, 'utf8'), 'kept');
 });
 
+test('an invitation that Paperclip prints stays out of the log and of the output', () => {
+  fs.writeFileSync(path.join(github, 'scripts', 'run.sh'), `printf 'Invite URL: \\033[36mhttps://cs-app.example.test/invite/pcp_bootstrap_0123-made-up\\033[39m\\nand on\\n'\n`);
+  git(github, 'add', '.');
+  git(github, 'commit', '-q', '-m', 'invites');
+  pin(git(github, 'rev-parse', 'HEAD'));
+  for (const text of [beside().log, fs.readFileSync(path.join(app, '.team', 'paperclip', '.logs', 'paperclip.log'), 'utf8')]) {
+    assert.match(text, /Invite URL.*\/invite\/\*\*\*/);
+    assert.match(text, /^and on$/m);
+    assert.doesNotMatch(text, /pcp_bootstrap/);
+  }
+});
+
 test('told to stop, it tells Paperclip once and waits until that is done', { skip: WINDOWS && 'needs the image' }, async () => {
   // As the real one: started by npm, which hands the word on; the first word is heard, the second ends it.
   fs.mkdirSync(path.join(github, 'node_modules', '.bin'), { recursive: true });

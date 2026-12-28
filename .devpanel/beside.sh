@@ -5,8 +5,10 @@ app=$APP_ROOT
 export APP_ROOT="$app/.team/paperclip" PORT=3100 PAPERCLIP_PUBLIC_URL="https://$DP_BESIDE_HOSTNAME"
 export PAPERCLIP_TEAM_DIR="$app/team/company" PAPERCLIP_TEAM_WORK="$app/.team/work/app" PAPERCLIP_TEAM_HOME="https://$DP_HOSTNAME"
 mkdir -p "$APP_ROOT/.logs" && cd "$APP_ROOT" || exit 1
-# To a file, which scripts/run.sh keeps small, and to the container's own output. To the last word: see stop.
-exec > >(trap '' TERM; exec tee -a .logs/paperclip.log) 2>&1
+# To a file, which scripts/run.sh keeps small, and to the container's own output, which more people can read than may own
+# this Paperclip: when it sets itself up on a database that is there already, it prints a link that makes its reader the
+# owner. To the last word: see stop.
+exec > >(trap '' TERM; sed -u 's#/invite/[A-Za-z0-9_-]*#/invite/***#g' | tee -a .logs/paperclip.log) 2>&1
 
 # The commit of paperclip-app that this team was tried with. It is fetched once: a stack that wakes up needs no GitHub.
 # From an empty .git each time, because a fetch that was cut off leaves locks behind.
