@@ -6,7 +6,8 @@ A small expense tracker that runs as soon as it is deployed. An AI team wrote it
 |---|---|
 | `app/` | the app itself: Next.js, React, SQLite. [Its own README](app/README.md) says how to work on it |
 | `stack/` | one Node.js program without packages that runs beside the app in its container: it meets every visitor, keeps the app running, draws the bar on top of it, and puts the changes of the team in |
-| `.devpanel/` | what DevPanel starts |
+| `team/` | the AI team of a stack from StackRun: `company/` holds its five agents, its project and the task it waits with, as files that Paperclip loads; `paperclip-app` holds one commit of [devpanel/paperclip-app](https://github.com/devpanel/paperclip-app), the program that runs the team in the container beside the app |
+| `.devpanel/` | what DevPanel starts: the app in its container, and `beside.sh` in the one beside it |
 
 ## Set it up
 
@@ -38,6 +39,8 @@ Only the files of the app are taken from the copy, without `node_modules` and `.
 
 **Undo** in the bar puts the version before in its place again, with the data as it is now, and then offers the change once more. It goes back one change. What was running when the container was killed is found again at the next start: `.stack/versions/` holds the running version and the one before, `.stack/state.json` says which is which.
 
+**To move the team to another version of `paperclip-app`,** write its commit into the file `team/paperclip-app`, all 40 digits. It has to be on GitHub already: `beside.sh` fetches it from there, once, at the next start of the team's container, and starts nothing before it has it. What the team's Paperclip keeps stays where it is, in `.team/paperclip/.paperclip/`. The tests below play that program, so also try a whole stack with it: does the team load, and does a wish become a change?
+
 ## What the container is told
 
 DevPanel sets these. Without the first the app runs by itself, without a sign-in and without a bar.
@@ -51,11 +54,11 @@ The app itself gets none of the container's settings, only its port and where it
 
 ## Tests
 
-`stack/test/front.test.js` runs on any computer: `node --test stack/test/front.test.js`. The others start programs as DevPanel's image has them, so all of them together run in it, in about five minutes:
+`stack/test/front.test.js` runs on any computer, and `team/test/beside.test.js`, which plays GitHub and `paperclip-app` to `.devpanel/beside.sh`, also on Windows with Git Bash: `node --test stack/test/front.test.js team/test/beside.test.js`. There it leaves out how the team is stopped, which runs only in DevPanel's image. The others start programs as the image has them, so all of them together run in it, in about five minutes:
 
 ```sh
 docker run --rm --init --network none -v "$PWD:/src:ro" -w /src --entrypoint node \
-  devpanel/nodejs:24-base --test --test-concurrency=1 stack/test/*.test.js
+  devpanel/nodejs:24-base --test --test-concurrency=1 stack/test/*.test.js team/test/*.test.js
 ```
 
 The app's own tests are run in `app/`, with `npm test`.
