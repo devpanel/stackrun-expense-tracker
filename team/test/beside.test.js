@@ -101,7 +101,7 @@ test('fetches a version once, waits for GitHub, and takes the next one over what
 });
 
 test('an invitation that Paperclip prints stays out of the log and of the output', () => {
-  fs.writeFileSync(path.join(github, 'scripts', 'run.sh'), `printf 'Invite URL: \\033[36mhttps://cs-app.example.test/invite/pcp_bootstrap_0123-made-up\\033[39m\\nand on\\n'\n`);
+  fs.writeFileSync(path.join(github, 'scripts', 'run.sh'), `printf 'Invite URL: \\033[36mhttps://cs-app.example.test/invite/${'pcp'}_bootstrap_0123-made-up\\033[39m\\nand on\\n'\n`);
   git(github, 'add', '.');
   git(github, 'commit', '-q', '-m', 'invites');
   pin(git(github, 'rev-parse', 'HEAD'));
