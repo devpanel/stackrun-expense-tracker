@@ -166,6 +166,7 @@ function visit(w, cookie) {
   };
   const shown = (node) => (node.hidden ? [] : [node, ...node.children.flatMap(shown), ...(node.shadow ? shown(node.shadow) : [])]);
   page.text = () => shown(root).map((node) => node.textContent).filter(Boolean).join(' | ');
+  page.links = () => shown(root).map((node) => node.href).filter(Boolean);
   page.find = (words) => shown(root).find((node) => /^(a|button)$/.test(node.tag) && node.textContent === words);
   page.press = async (words) => { page.find(words).listeners.click(); await settle(); };
   return page;
@@ -551,6 +552,27 @@ test('the bar says that the dollar is used up and leads to the key page', async 
   await page.pass(30);
   assert.doesNotMatch(page.text(), /dollar|refused|money|started|Use your own key/);
   assert.ok(page.find('Your AI key'));
+});
+
+test('with own keys switched off the bar names no key page and leads to StackRun when the dollar is used up', async () => {
+  const w = await open();
+  w.team.ownKey = false;
+  const page = visit(w, await w.enter());
+  await page.open();
+  assert.doesNotMatch(page.text(), /key/);
+  assert.deepEqual(page.links(), [DOOR]);
+  w.team.trouble = 'dollar';
+  await page.pass(30);
+  assert.match(page.text(), /The AI dollar of your trial is used up, but the app goes on\./);
+  assert.equal(page.find('Your trial on StackRun').href, PAGE);
+  assert.deepEqual(page.links(), [PAGE]);
+  // Beside a change that came in before, too.
+  w.change = { undo: 'undo', busy: false, version: 2 };
+  await page.pass(30);
+  assert.match(page.text(), /The app has changed\. The AI dollar of your trial is used up/);
+  assert.ok(page.find('Show it') && page.find('Undo'));
+  assert.deepEqual(page.links(), [PAGE]);
+  assert.doesNotMatch(page.text(), /key/);
 });
 
 test('undo is offered only when there is something to undo', async () => {

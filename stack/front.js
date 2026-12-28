@@ -104,7 +104,7 @@ module.exports = function front({ app, teamPort, hash }) {
         const text = await answer.text();
         return answer.ok && JSON.parse(text);
       }));
-      return { there: Boolean(up && said.loaded), key: said.key, trouble: said.trouble };
+      return { there: Boolean(up && said.loaded), key: said.key, ownKey: said.ownKey, trouble: said.trouble };
     } catch {
       return { there: false };
     }
@@ -150,7 +150,8 @@ module.exports = function front({ app, teamPort, hash }) {
       },
       async state(req, res, visitor) {
         if (!visitor) return json(res, 403, {});
-        const { there, key = 'included', trouble = null } = await team();
+        // A paperclip-app from before there was a switch says nothing of ownKey: it takes one.
+        const { there, key = 'included', ownKey = true, trouble = null } = await team();
         return json(res, 200, {
           left: Math.ceil((visitor.z - Date.now()) / 1000),
           page: visitor.p,
@@ -158,6 +159,7 @@ module.exports = function front({ app, teamPort, hash }) {
           team: there ? 'there' : 'away',
           ...app.change(),
           key,
+          ownKey,
           trouble: there ? trouble : null,
         });
       },

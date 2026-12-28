@@ -30,7 +30,7 @@ test.afterEach(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 
 
 // A version of paperclip-app that says how it was started. Returns its commit.
 function version(name) {
-  fs.writeFileSync(path.join(github, 'scripts', 'run.sh'), `echo "${name} APP_ROOT=$APP_ROOT PORT=$PORT URL=$PAPERCLIP_PUBLIC_URL DIR=$PAPERCLIP_TEAM_DIR WORK=$PAPERCLIP_TEAM_WORK HOME_OF=$PAPERCLIP_TEAM_HOME IN=$PWD"\n`);
+  fs.writeFileSync(path.join(github, 'scripts', 'run.sh'), `echo "${name} APP_ROOT=$APP_ROOT PORT=$PORT URL=$PAPERCLIP_PUBLIC_URL DIR=$PAPERCLIP_TEAM_DIR WORK=$PAPERCLIP_TEAM_WORK HOME_OF=$PAPERCLIP_TEAM_HOME OWN_KEY=$PAPERCLIP_TEAM_OWN_KEY IN=$PWD"\n`);
   git(github, 'add', '.');
   git(github, 'commit', '-q', '-m', name);
   return git(github, 'rev-parse', 'HEAD');
@@ -46,8 +46,8 @@ const env = () => ({
 // Git Bash has no sessions of processes: there, only what needs none is tried. In the image all of it is.
 const WINDOWS = process.platform === 'win32';
 
-// `away`: how many times GitHub does not answer. A wait of the script ends at once here.
-function beside({ away = 0 } = {}) {
+// `away`: how many times GitHub does not answer. A wait of the script ends at once here. `settings`: more of the container's.
+function beside({ away = 0, settings = {} } = {}) {
   const bin = path.join(dir, 'bin');
   fs.mkdirSync(bin, { recursive: true });
   fs.writeFileSync(path.join(bin, 'sleep'), `#!/bin/bash\necho x >> "${posix(dir)}/waits"\n[ "$(wc -l < "${posix(dir)}/waits")" -lt ${away} ] || mv "${posix(github)}.away" "${posix(github)}" 2> /dev/null\nexit 0\n`, { mode: 0o755 });
@@ -57,7 +57,7 @@ function beside({ away = 0 } = {}) {
   const r = spawnSync('bash', ['-c', `export PATH="${posix(bin)}:$PATH"; bash "${slash(path.join(ROOT, '.devpanel', 'beside.sh'))}"; sleep 0`], {
     encoding: 'utf8',
     timeout: 60000,
-    env: env(),
+    env: { ...env(), ...settings },
   });
   const waits = fs.existsSync(path.join(dir, 'waits')) ? fs.readFileSync(path.join(dir, 'waits'), 'utf8').length / 2 - 1 : 0;
   return { log: r.stdout + r.stderr, waits };
@@ -68,9 +68,11 @@ test('starts the pinned paperclip-app in .team, with the team and both addresses
   version('two');
   const { log } = beside();
   const at = posix(app);
-  assert.match(log, new RegExp(`^one APP_ROOT=${at}/.team/paperclip PORT=3100 URL=https://cs-app.example.test DIR=${at}/team/company WORK=${at}/.team/work/app HOME_OF=https://app.example.test IN=${at}/.team/paperclip$`, 'm'));
+  assert.match(log, new RegExp(`^one APP_ROOT=${at}/.team/paperclip PORT=3100 URL=https://cs-app.example.test DIR=${at}/team/company WORK=${at}/.team/work/app HOME_OF=https://app.example.test OWN_KEY=off IN=${at}/.team/paperclip$`, 'm'));
   assert.match(fs.readFileSync(path.join(app, '.team', 'paperclip', '.logs', 'paperclip.log'), 'utf8'), /^one /m);
   assert.deepEqual(fs.readdirSync(app).sort(), ['.team', 'team']);
+  // A trial takes no key of its owner's own, unless the stack is told so.
+  assert.match(beside({ settings: { PAPERCLIP_TEAM_OWN_KEY: 'on' } }).log, / OWN_KEY=on /);
 });
 
 test('fetches a version once, waits for GitHub, and takes the next one over what is there', () => {

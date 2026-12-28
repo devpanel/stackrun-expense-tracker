@@ -4,6 +4,8 @@
 app=$APP_ROOT
 export APP_ROOT="$app/.team/paperclip" PORT=3100 PAPERCLIP_PUBLIC_URL="https://$DP_BESIDE_HOSTNAME"
 export PAPERCLIP_TEAM_DIR="$app/team/company" PAPERCLIP_TEAM_WORK="$app/.team/work/app" PAPERCLIP_TEAM_HOME="https://$DP_HOSTNAME"
+# A trial works on its included dollar and takes no key of its owner's own. "on" opens the page for one.
+export PAPERCLIP_TEAM_OWN_KEY="${PAPERCLIP_TEAM_OWN_KEY:-off}"
 mkdir -p "$APP_ROOT/.logs" && cd "$APP_ROOT" || exit 1
 # To a file, which scripts/run.sh keeps small, and to the container's own output, which more people can read than may own
 # this Paperclip: when it sets itself up on a database that is there already, it prints a link that makes its reader the

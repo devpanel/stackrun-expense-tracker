@@ -43,12 +43,13 @@ Only the files of the app are taken from the copy, without `node_modules` and `.
 
 ## What the container is told
 
-DevPanel sets these. Without the first the app runs by itself, without a sign-in and without a bar.
+DevPanel sets the first two. Without the first of them the app runs by itself, without a sign-in and without a bar.
 
 | Name | Meaning |
 |---|---|
 | `PAPERCLIP_OWNER_TOKEN_SHA256` | for a stack from StackRun: the SHA-256 of its owner token. Only a ticket that StackRun makes with the token opens the app. With a damaged value nothing does, and the log says so |
 | `DP_BESIDE_HOSTNAME` | the address of the container beside the app. Only `.devpanel/beside.sh`, which starts the team there, goes by it |
+| `PAPERCLIP_TEAM_OWN_KEY` | whether the owner may put the team on an AI key of their own. `.devpanel/beside.sh` takes `off` when it is not set: the team then works on the trial's included dollar and nothing more. With `on` the bar leads to a page for such a key |
 
 The app itself gets none of the container's settings, only its port and where its data is.
 

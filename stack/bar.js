@@ -17,6 +17,8 @@
     refused: 'The AI key was refused.',
     'no money': 'There is no money left on the AI key.',
   };
+  // In a trial that takes no other key its team has done what it could.
+  const USED_UP = 'The AI dollar of your trial is used up, but the app goes on.';
 
   const look = `
 div { position: fixed; inset: 0 0 auto; z-index: 2147483647; box-sizing: border-box; min-height: 44px; padding: 0 12px;
@@ -95,7 +97,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
     const left = end - performance.now();
     const over = left <= 0;
     const away = state.team === 'away';
-    const needsKey = !away && KEY_TROUBLE[state.trouble];
+    const needsKey = !away && (state.trouble === 'dollar' && !state.ownKey ? USED_UP : KEY_TROUBLE[state.trouble]);
     const quiet = !over && !asks;
     const changed = state.version !== version;
     const redo = state.undo === 'redo';
@@ -114,11 +116,13 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
     note.textContent = over ? '' : says;
     note.hidden = !note.textContent;
 
-    // On a phone there is no room for it beside "Show it", so then it is there only when it is needed.
-    key.hidden = !quiet || away || (changed && !needsKey);
-    key.textContent = state.key === 'own' ? 'Your AI key' : 'Use your own key';
+    // On a phone there is no room for it beside "Show it", so then it is there only when it is needed. Where the trial
+    // takes no other key, its page on StackRun is what helps.
+    key.hidden = !quiet || away || (!needsKey && (changed || !state.ownKey));
+    if (state.ownKey) key.textContent = state.key === 'own' ? 'Your AI key' : 'Use your own key';
+    else key.textContent = 'Your trial on StackRun';
     key.className = needsKey && !changed ? 'main' : '';
-    key.href = `${state.door}?to=key`;
+    key.href = state.ownKey ? `${state.door}?to=key` : state.page;
     door.hidden = !quiet || away || Boolean(needsKey);
     door.className = changed ? '' : 'main';
     door.href = state.door;
