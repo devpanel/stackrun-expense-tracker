@@ -54,9 +54,9 @@ const opensPage = (req) => req.method === 'GET' && /text\/html/.test(req.headers
 // says so by itself; a program says nothing.
 const isForeign = (req) => /^(same|cross)-site$/.test(req.headers['sec-fetch-site']);
 
-// The visitor's headers for the app, without our cookie.
+// The visitor's headers for the app, without our cookie. What is said about the connection is about the one to us.
 function forApp(headers) {
-  const { cookie, ...sent } = headers;
+  const { cookie, connection, 'keep-alive': kept, ...sent } = headers;
   const rest = others(cookie);
   return rest ? { ...sent, cookie: rest } : sent;
 }
@@ -158,7 +158,8 @@ module.exports = function front({ app, teamPort, hash, beside }) {
   // Behind the gate everything is for one person, and what is kept on the way would be there for the next one who asks.
   // Next.js allows that for a page it has built. Its files with a hash in their name are the same for everybody.
   const forVisitor = (req, rawHeaders) => (tickets && !req.url.startsWith('/_next/static/')
-    ? [...without(rawHeaders, /^cache-control$/i), 'Cache-Control', 'private, no-store'] : rawHeaders);
+    ? [...without(rawHeaders, /^(connection|keep-alive|cache-control)$/i), 'Cache-Control', 'private, no-store']
+    : without(rawHeaders, /^(connection|keep-alive)$/i));
 
   // Everything goes on as it came, but a page somebody opens: it gets the bar.
   async function pass(req, res) {

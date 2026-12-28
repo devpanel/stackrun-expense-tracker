@@ -377,6 +377,18 @@ test('nothing behind the gate is kept on the way, but the files that are the sam
   assert.equal((await world.call('/built', { headers: browser })).h['cache-control'], 's-maxage=31536000');
 });
 
+test('the connection to the visitor and the one to the app have nothing to do with each other', async () => {
+  const w = await open();
+  const cookie = await w.enter();
+  for (const headers of [browser, {}]) {
+    const { h } = await w.call('/', { headers: { ...headers, cookie, connection: 'keep-alive', 'keep-alive': 'timeout=7' } });
+    assert.equal(w.asked.at(-1).headers.connection, 'close');
+    assert.equal(w.asked.at(-1).headers['keep-alive'], undefined);
+    assert.equal(h.connection, 'keep-alive');
+    assert.equal(h['keep-alive'], 'timeout=65', 'the front\'s own');
+  }
+});
+
 test('an app without a team beside it has no gate and no bar', async () => {
   const w = await open({ gate: false, beside: '' });
   assert.equal((await w.call('/', { headers: browser })).d, HTML);
