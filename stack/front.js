@@ -87,7 +87,8 @@ function withBar(body) {
 // app: the running version, as stack/versions.js keeps it. teamPort: where the team's container answers. hash: the SHA-256
 // of the owner token, for a stack from StackRun. beside: the team's address, for an app that has a team.
 module.exports = function front({ app, teamPort, hash, beside }) {
-  const tickets = /^[0-9a-f]{64}$/.test(hash) ? gate(hash) : null;
+  const tickets = hash ? gate(hash) : null;
+  if (tickets?.broken) log(`nobody is let in: ${tickets.broken}`);
   const hasBar = Boolean(tickets || beside);
 
   // /_stackrun/team is answered by what stands before Paperclip, /api/health only by Paperclip's own program.

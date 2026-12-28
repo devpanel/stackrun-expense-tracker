@@ -59,6 +59,12 @@ const isOurs = (one) => one.startsWith(`${COOKIE}=`);
 const others = (header) => cookies(header).filter((one) => !isOurs(one)).join('; ');
 
 function gate(hash) {
+  // Damaged on the way, it would open the app to everybody, or make a key that can be guessed: so to nobody.
+  if (!/^[0-9a-f]{64}$/.test(hash)) {
+    const why = 'PAPERCLIP_OWNER_TOKEN_SHA256 is not a SHA-256 of 64 lower-case hexadecimal digits';
+    return { broken: why, take: () => ({ why }), visitor: () => null, entered: () => null };
+  }
+
   // Tickets made up to `not` are refused: when the list cannot be read, any of them could be a used one.
   let not = 0;
   let used = new Map();

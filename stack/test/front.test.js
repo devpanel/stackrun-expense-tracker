@@ -35,7 +35,7 @@ const close = (server) => { server.closeAllConnections(); return new Promise((ok
 
 // One world for each test: the app, the team and the front, all on ports of their own.
 let world;
-async function open({ gate = true, beside = 'cs-app.example.test' } = {}) {
+async function open({ gate = true, hash = gate ? HASH : '', beside = 'cs-app.example.test' } = {}) {
   const w = { asked: [], change: { undo: null, busy: false }, undone: 'done', phase: 'running' };
   world = w;
   w.app = http.createServer((req, res) => {
@@ -75,7 +75,7 @@ async function open({ gate = true, beside = 'cs-app.example.test' } = {}) {
     undo: async () => { w.undos = (w.undos || 0) + 1; return w.undone; },
   };
   w.start = async () => {
-    w.front = front({ app, teamPort: w.teamPort, hash: gate ? HASH : '', beside });
+    w.front = front({ app, teamPort: w.teamPort, hash, beside });
     w.port = await listen(w.front);
   };
   await w.start();
@@ -252,6 +252,28 @@ test('a made-up cookie, one of another stack and one after the end open nothing'
   await new Promise((ok) => setTimeout(ok, 350));
   assert.equal(await get(short), 403, 'the end has come');
   assert.match((await w.call('/', { headers: { cookie: short } })).d, /is over/);
+});
+
+test('a damaged checksum of the owner token lets nobody in, and the log says why', async (t) => {
+  const print = t.mock.method(console, 'log', () => {});
+  for (const hash of [HASH.toUpperCase(), HASH.slice(1), `${HASH}\n`, 'none', ' ']) {
+    print.mock.resetCalls();
+    const w = await open({ hash });
+    const said = print.mock.calls.map(({ arguments: [line] }) => line).join('\n');
+    assert.match(said, /PAPERCLIP_OWNER_TOKEN_SHA256/, hash);
+    assert.ok(!said.includes(hash.trim() || '" "'), hash);
+    // Sealed with what is there: a key made of too few bytes could be guessed.
+    const stay = `stack_visit=${seal(hash, { z: Date.now() + HOUR, p: PAGE, d: DOOR }, 'stackrun app cookie v1')}`;
+    for (const cookie of ['', stay]) {
+      const home = await w.call('/', { headers: { ...browser, cookie } });
+      assert.match(home.d, /Open this app from StackRun/, hash);
+      assert.equal((await w.call('/api/expenses', { headers: { cookie } })).s, 403, hash);
+      assert.equal((await w.call('/_stack/state', { headers: { cookie } })).s, 403, hash);
+    }
+    for (const value of [ticket(), ticket({}, { hash }), ticket({ t: hash }, { hash })]) assert.equal((await w.call(`/_stack/enter?t=${value}`)).s, 403, hash);
+    assert.deepEqual(w.asked, []);
+    for (const server of [w.front, w.app, w.teamServer]) await close(server);
+  }
 });
 
 test('the app never sees the front\'s cookie', async () => {
