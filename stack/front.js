@@ -51,8 +51,14 @@ function json(res, status, value) {
 const opensPage = (req) => req.method === 'GET' && /text\/html/.test(req.headers.accept) && !/^(i?frame|embed|object)$/.test(req.headers['sec-fetch-dest']);
 
 // Asked for by a page of another site, or of another app beside this one: to that one the browser even adds our cookie. It
-// says so by itself; a program says nothing.
-const isForeign = (req) => /^(same|cross)-site$/.test(req.headers['sec-fetch-site']);
+// says so by itself in Sec-Fetch-Site. Chrome does not when a page opens a WebSocket, and Safari before 16.4 never does:
+// there the page's Origin tells, held against Host, which Kong hands on as the browser sent it. A page can make up none of
+// the three. A program says nothing.
+function isForeign({ headers }) {
+  const site = headers['sec-fetch-site'];
+  if (site) return /^(same|cross)-site$/.test(site);
+  return Boolean(headers.origin) && headers.origin.replace(/^https?:\/\//, '') !== headers.host;
+}
 
 // The visitor's headers for the app, without our cookie. What is said about the connection is about the one to us.
 function forApp(headers) {

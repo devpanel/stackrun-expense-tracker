@@ -23,6 +23,7 @@ const HASH = sha(TOKEN);
 const PAGE = 'https://stackrun.example.test/trials/1';
 const DOOR = 'https://stackrun.example.test/api/v1/trials/1/team';
 const HOUR = 3600000;
+const HOST = 'app.example.test';
 const HTML = '<!DOCTYPE html>\n<html lang="en"><head><title>Expense tracker</title></head>\n<body><h1>é</h1>\n</body></html>\n';
 // What Next.js says of a file whose name changes with what is in it.
 const FOREVER = 'public, max-age=31536000, immutable';
@@ -318,22 +319,26 @@ test('the app never sees the front\'s cookie', async () => {
 test('a page of another site, or of another app beside this one, cannot write into the app', async () => {
   const w = await open();
   const cookie = await w.enter();
-  const ask = async (method, site) => (await w.call('/api/expenses', { method, headers: { cookie, ...(site && { 'sec-fetch-site': site }) } })).s;
-  for (const site of ['same-site', 'cross-site']) {
-    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) assert.equal(await ask(method, site), 403, `${method} ${site}`);
-    assert.doesNotMatch(await upgrade(w, cookie, site), /101/, `a socket, ${site}`);
+  const ask = async (method, said) => (await w.call('/api/expenses', { method, headers: { host: HOST, cookie, ...said } })).s;
+  const foreign = ['https://other.example.test', `https://${HOST}.example.com`, `https://${HOST}:8443`, 'null'];
+  // Safari before 16.4 says only the page's origin.
+  for (const said of [{ 'sec-fetch-site': 'same-site' }, { 'sec-fetch-site': 'cross-site' }, ...foreign.map((origin) => ({ origin }))]) {
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) assert.equal(await ask(method, said), 403, `${method} ${JSON.stringify(said)}`);
   }
+  for (const origin of foreign) assert.doesNotMatch(await upgrade(w, cookie, origin), /101/, `a socket, ${origin}`);
   assert.deepEqual(w.asked, []);
   // A link that leads here from elsewhere does, and the app's own pages write. A program does not say where it comes from.
-  for (const method of ['GET', 'HEAD', 'OPTIONS']) assert.equal(await ask(method, 'cross-site'), 200, method);
-  for (const site of ['same-origin', 'none', undefined]) assert.equal(await ask('POST', site), 200, site);
-  assert.match(await upgrade(w, cookie, 'same-origin'), /101/);
+  for (const method of ['GET', 'HEAD', 'OPTIONS']) assert.equal(await ask(method, { 'sec-fetch-site': 'cross-site', origin: foreign[0] }), 200, method);
+  for (const said of [{ 'sec-fetch-site': 'same-origin' }, { 'sec-fetch-site': 'none' }, { origin: `https://${HOST}` }, {}]) assert.equal(await ask('POST', said), 200, JSON.stringify(said));
+  assert.match(await upgrade(w, cookie), /101/);
+  assert.match(await upgrade(w, cookie, ''), /101/, 'a program');
 });
 
-function upgrade(w, cookie, site) {
+// As Chrome opens a WebSocket: with the cookie and the origin of the page, and without Sec-Fetch-Site.
+function upgrade(w, cookie, origin = `https://${HOST}`) {
   return new Promise((ok) => {
     let text = '';
-    const socket = net.connect(w.port, '127.0.0.1', () => socket.write(`GET /ws HTTP/1.1\r\nHost: a\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n${cookie && `Cookie: ${cookie}\r\n`}${site ? `Sec-Fetch-Site: ${site}\r\n` : ''}\r\n`));
+    const socket = net.connect(w.port, '127.0.0.1', () => socket.write(`GET /ws HTTP/1.1\r\nHost: ${HOST}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n${cookie && `Cookie: ${cookie}\r\n`}${origin && `Origin: ${origin}\r\n`}\r\n`));
     socket.on('data', (part) => {
       if (!text) socket.write('ping');
       text += part;
