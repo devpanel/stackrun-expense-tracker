@@ -14,7 +14,7 @@ const BAR = fs.readFileSync(path.join(__dirname, 'bar.js'));
 const ROOM = '<style>:root{--stack-bar:44px}html{padding-top:var(--stack-bar)!important;scroll-padding-top:var(--stack-bar)!important}'
   + 'html::before{content:"";position:fixed;inset:0 0 auto;height:var(--stack-bar);z-index:2147483647;background:#fff;box-shadow:inset 0 -1px #d9dde5}</style>';
 const LINE = '<script src="/_stack/bar.js" defer></script>\n';
-// How long the team's container may take to say how it is.
+// Chosen: how long the team's container may take to say how it is.
 const TEAM_LIMIT = 3000;
 
 const log = (line) => console.log(`[front] ${line}`);

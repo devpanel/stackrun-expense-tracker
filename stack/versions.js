@@ -26,11 +26,11 @@ const TRIAL = path.resolve('.stack/try');
 const HANDED_IN = '.team/work/app';
 // Chosen: a visitor waits this long for a version that is being started, then a page says so.
 const HOLD = 10000;
-// How long a version may take until it answers, before it is started anew. And in the place of another, while visitors
-// wait: it has answered on a copy a moment ago, and the one before has to be back within HOLD.
+// Chosen: how long a version may take until it answers, before it is started anew. And in the place of another, while
+// visitors wait: it has answered on a copy a moment ago, and the one before has to be back within HOLD.
 const START = 60000;
 const SWAP = 5000;
-// Longer than any tests or build that are worth waiting for.
+// Chosen: longer than any tests or build that are worth waiting for.
 const COMMAND = 600000;
 
 const log = (line) => console.log(`[stack] ${new Date().toISOString()} ${line}`);
@@ -104,6 +104,7 @@ function signal(server, name) {
 
 async function stop(server, name = 'SIGTERM') {
   signal(server, name);
+  // Chosen: 2 s to end by itself, and one more until it is gone.
   for (let i = 0; i < 60 && signal(server, 0); i += 1) {
     if (i === 40) signal(server, 'SIGKILL');
     await sleep(50);
@@ -120,7 +121,7 @@ async function answers(server, limit, write) {
     // Another program could have the port and answer in its place.
     if (server.ended) throw new Error('its program ended while it was starting');
     if (seen) return seen;
-    // It is up and does it wrong: that does not get better by waiting.
+    // It is up and does it wrong: that does not get better by waiting. The 2 s are chosen.
     if (wrong) end = Math.min(end, Date.now() + 2000);
     if (Date.now() >= end) throw wrong ?? new Error(`it did not answer within ${limit / 1000} s`);
     await sleep(100);
@@ -276,6 +277,7 @@ async function swap(n, next) {
   const before = current;
   current = null;
   phase = 'starting';
+  // Chosen: 1 s for the requests that it is answering.
   for (let i = 0; underWay && i < 20; i += 1) await sleep(50);
   await stop(before);
   let server;
@@ -403,7 +405,7 @@ async function first(tree) {
 // A new state of app/, that a deployment brought. It does not take a change of the team away.
 const release = (tree) => inTurn(async () => {
   if (state.running !== state.release) { log('the new release waits: a change of the team is in'); return; }
-  // Building could be what ended the container: not at every start for ever.
+  // Building could be what ended the container: not at every start for ever. Three times is chosen.
   const tries = state.tried === tree ? state.tries + 1 : 1;
   if (tries > 3) { log('the new release is left: it failed three times'); return; }
   keep({ tried: tree, tries });

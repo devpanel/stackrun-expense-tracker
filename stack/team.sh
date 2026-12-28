@@ -25,7 +25,8 @@ hand-in)
   from=$(cat $work/from 2> /dev/null) || { echo "refused: there is no copy yet. First: bash $PWD/stack/team.sh take"; exit 1; }
   while IFS= read -r line; do echo "$line"; last=$line; done < <(curl -sSN --data "{\"from\":$from}" http://127.0.0.1:3020/hand-in 2>&1)
   if [[ $last != done:* && $last != refused:* ]]; then
-    # The app's container was started again in the middle, for example because the build took too much memory.
+    # The app's container was started again in the middle, for example because the build took too much memory. The
+    # minute is chosen: which version runs is on the disk, also when the app is not back by then.
     echo "The app was started again in the middle. Waiting for it."
     for _ in {1..60}; do curl -s -o /dev/null http://127.0.0.1:3020/ && break; sleep 1; done
     if [ "$(running)" = "$from" ]; then last="refused: the app was started again in the middle, and version $from runs on. Hand it in again"; else last="done: version $(running) runs"; fi
