@@ -71,8 +71,10 @@ test('starts the pinned paperclip-app in .team, with the team and both addresses
   assert.match(log, new RegExp(`^one APP_ROOT=${at}/.team/paperclip PORT=3100 URL=https://cs-app.example.test DIR=${at}/team/company WORK=${at}/.team/work/app HOME_OF=https://app.example.test OWN_KEY=off IN=${at}/.team/paperclip$`, 'm'));
   assert.match(fs.readFileSync(path.join(app, '.team', 'paperclip', '.logs', 'paperclip.log'), 'utf8'), /^one /m);
   assert.deepEqual(fs.readdirSync(app).sort(), ['.team', 'team']);
-  // A trial takes no key of its owner's own, unless the stack is told so.
-  assert.match(beside({ settings: { PAPERCLIP_TEAM_OWN_KEY: 'on' } }).log, / OWN_KEY=on /);
+  // A trial takes no key of its owner's own, unless the stack is told so in one word.
+  for (const [set, taken] of [['on', 'on'], ['', 'off'], ['false', 'off'], ['OFF', 'off']]) {
+    assert.match(beside({ settings: { PAPERCLIP_TEAM_OWN_KEY: set } }).log, new RegExp(` OWN_KEY=${taken} `), `"${set}"`);
+  }
 });
 
 test('fetches a version once, waits for GitHub, and takes the next one over what is there', () => {

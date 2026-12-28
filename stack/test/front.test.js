@@ -565,7 +565,9 @@ test('with own keys switched off the bar names no key page and leads to StackRun
   await page.pass(30);
   assert.match(page.text(), /The AI dollar of your trial is used up, but the app goes on\./);
   assert.equal(page.find('Your trial on StackRun').href, PAGE);
-  assert.deepEqual(page.links(), [PAGE]);
+  // The last wish and what became of it stand there.
+  assert.equal(page.find('Your AI team').href, DOOR);
+  assert.deepEqual(page.links(), [PAGE, DOOR]);
   // Beside a change that came in before, too.
   w.change = { undo: 'undo', busy: false, version: 2 };
   await page.pass(30);

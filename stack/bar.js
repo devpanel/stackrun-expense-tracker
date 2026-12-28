@@ -39,7 +39,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
 [hidden] { display: none; }
 @media (max-width: 480px) {
   div { padding: 0 8px; column-gap: 6px; font-size: 13px; }
-  /* What it says stays beside the time, in two lines where it is long. */
+  /* What it says stays beside the time, in two lines where it is long. 80 px: the time at its longest and the gap. */
   span { max-width: calc(100% - 80px); }
   a, button { padding: 0 5px; }
   .main { margin-left: 2px; padding: 0 9px; }
@@ -69,7 +69,7 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
   const undo = make('button');
   const yes = make('button', 'Yes');
   const no = make('button', 'No');
-  const door = make('a', 'Change it with your AI team');
+  const door = make('a');
   const fresh = make('button', 'Show it');
   const back = make('a', 'Back to StackRun');
   fresh.className = 'main';
@@ -123,8 +123,11 @@ a:focus-visible, button:focus-visible { outline: 3px solid #2448e8; outline-offs
     else key.textContent = 'Your trial on StackRun';
     key.className = needsKey && !changed ? 'main' : '';
     key.href = state.ownKey ? `${state.door}?to=key` : state.page;
-    door.hidden = !quiet || away || Boolean(needsKey);
-    door.className = changed ? '' : 'main';
+    // A team that has done what it could takes no new wish, but the last one and what became of it stand there.
+    const usedUp = needsKey && !state.ownKey;
+    door.hidden = !quiet || away || Boolean(usedUp ? changed : needsKey);
+    door.textContent = usedUp ? 'Your AI team' : 'Change it with your AI team';
+    door.className = changed || usedUp ? '' : 'main';
     door.href = state.door;
     fresh.hidden = !quiet || !changed;
     undo.hidden = !quiet || !state.undo;
