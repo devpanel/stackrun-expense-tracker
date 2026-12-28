@@ -239,6 +239,23 @@ test('a ticket works once, for a minute, at its own address', async () => {
   assert.equal((await w.call(`/_stack/enter?t=${ticket()}`)).s, 403, 'with a list that cannot be read');
 });
 
+test('refused tickets fill no log: one line a minute at most, with their number', async (t) => {
+  const w = await open();
+  const print = t.mock.method(console, 'log', () => {});
+  const { now } = Date;
+  let later = 0;
+  t.mock.method(Date, 'now', () => now() + later);
+  const refused = async (times) => { for (let i = 0; i < times; i += 1) assert.equal((await w.call('/_stack/enter?t=no')).s, 403); };
+  const lines = () => print.mock.calls.map(({ arguments: [line] }) => line);
+  await refused(5);
+  assert.equal(lines().length, 1);
+  assert.match(lines()[0], /1 ticket.*not made for this app/);
+  later = 61000;
+  await refused(3);
+  assert.equal(lines().length, 2);
+  assert.match(lines()[1], /5 tickets/);
+});
+
 test('a made-up cookie, one of another stack and one after the end open nothing', async () => {
   const w = await open();
   const name = (await w.enter()).split('=')[0];

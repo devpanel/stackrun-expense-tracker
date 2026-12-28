@@ -110,6 +110,17 @@ module.exports = function front({ app, teamPort, hash, beside }) {
     return looking;
   };
 
+  // Anybody can send tickets without end: one line a minute at most, and how many there were.
+  let refused = 0;
+  let told = 0;
+  function noteRefused(why) {
+    refused += 1;
+    if (Date.now() - told < 60000) return;
+    log(`${refused} ticket${refused > 1 ? 's' : ''} refused, the last one: ${why}`);
+    told = Date.now();
+    refused = 0;
+  }
+
   const own = {
     async ready(req, res) {
       const ready = app.phase === 'running' && (!beside || (await team()).there);
@@ -122,7 +133,7 @@ module.exports = function front({ app, teamPort, hash, beside }) {
         if (req.method !== 'GET') return res.writeHead(405, { Allow: 'GET' }).end();
         const { cookie, why } = tickets.take(new URLSearchParams(req.url.split('?')[1]).get('t') || '');
         if (cookie) return res.writeHead(303, { Location: '/', 'Set-Cookie': cookie, 'Cache-Control': 'no-store' }).end();
-        log(`ticket refused: ${why}`);
+        noteRefused(why);
         return notice(res, 403, ['Open this app from StackRun', 'This link works once, for about a minute. Go back to the page where you started the app and open it from there.'], { page: tickets.entered()?.page });
       },
     }),
