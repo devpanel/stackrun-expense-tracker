@@ -15,7 +15,7 @@ exec > >(trap '' TERM; sed -u 's#/invite/[A-Za-z0-9_-]*#/invite/***#g' | tee -a 
 want=$(cat "$app/team/paperclip-app")
 until [ "$(git rev-parse HEAD 2> /dev/null)" = "$want" ]; do
   rm -rf .git
-  git init -q && git fetch -q --depth 1 https://github.com/devpanel/paperclip-starter "$want" && git checkout -q --force --detach FETCH_HEAD && break
+  git init -q && git fetch -q --depth 1 https://github.com/devpanel/paperclip-app "$want" && git checkout -q --force --detach FETCH_HEAD && break
   echo "[team] $(date -u +%FT%TZ) paperclip-app could not be fetched, again in 30 s"
   sleep 30
 done

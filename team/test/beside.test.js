@@ -40,7 +40,7 @@ const pin = (commit) => fs.writeFileSync(path.join(app, 'team', 'paperclip-app')
 // What DevPanel gives the container.
 const env = () => ({
   ...process.env, APP_ROOT: posix(app), PORT: '3000', DP_HOSTNAME: 'app.example.test', DP_BESIDE_HOSTNAME: 'cs-app.example.test',
-  GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: `url.file:///${slash(github).replace(/^\//, '')}.insteadOf`, GIT_CONFIG_VALUE_0: 'https://github.com/devpanel/paperclip-starter',
+  GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: `url.file:///${slash(github).replace(/^\//, '')}.insteadOf`, GIT_CONFIG_VALUE_0: 'https://github.com/devpanel/paperclip-app',
 });
 
 // Git Bash has no sessions of processes: there, only what needs none is tried. In the image all of it is.
