@@ -65,6 +65,7 @@ test('a copy that passes replaces the running app and keeps its data', only, asy
   assert.equal(answer.code, 0, answer.text);
   assert.match(answer.last, /^done: .*page\.txt, src\/new\.ts.*https:\/\/app\.example\.test\//);
   assert.equal(await page(), 'version two');
+  assert.equal((await state()).version, 2, 'so that a page which is open knows of it');
   assert.deepEqual(await days(), ['one']);
   assert.deepEqual(seen.wrong, []);
   assert.ok(seen.longest < 10000 && seen.asked > 20, `${seen.longest} ms, ${seen.asked}`);
