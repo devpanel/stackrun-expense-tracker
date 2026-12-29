@@ -1,1 +1,2 @@
-*.sh text eol=lf
+# Also on Windows: the tests change lines of these files, and Linux containers run them from this folder.
+* text=auto eol=lf
