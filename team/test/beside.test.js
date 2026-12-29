@@ -135,11 +135,12 @@ test('told to stop, it tells Paperclip once and waits until that is done', { ski
   assert.equal(spawnSync('pgrep', ['-f', 'npm.js|scripts/run.sh']).status, 1, 'nothing of it is left');
 });
 
+const company = path.join(ROOT, 'team', 'company');
+const names = () => fs.readdirSync(path.join(company, 'agents')).map((slug) => /^name: (.+)$/m.exec(fs.readFileSync(path.join(company, 'agents', slug, 'AGENTS.md'), 'utf8'))[1]).sort();
+
 test('the team is one of five, on the one model of the key, and nobody in it hires', () => {
-  const company = path.join(ROOT, 'team', 'company');
   const yaml = fs.readFileSync(path.join(company, '.paperclip.yaml'), 'utf8');
-  const names = fs.readdirSync(path.join(company, 'agents')).map((slug) => /^name: (.+)$/m.exec(fs.readFileSync(path.join(company, 'agents', slug, 'AGENTS.md'), 'utf8'))[1]);
-  assert.deepEqual(names.sort(), ['Architect', 'CEO', 'Developer', 'Independent code reviewer', 'QA tester']);
+  assert.deepEqual(names(), ['Architect', 'CEO', 'Developer', 'Independent code reviewer', 'QA tester']);
   assert.deepEqual(yaml.match(/model: .+/g), Array(5).fill('model: claude-haiku-5-5'));
   assert.equal(yaml.match(/canCreateAgents: false/g).length, 5);
   // What an agent runs shares its container's memory with Paperclip, and a hand-in can take long.
@@ -148,6 +149,14 @@ test('the team is one of five, on the one model of the key, and nobody in it hir
   // Every word in {{ }} is one that paperclip-app fills in.
   const words = fs.readdirSync(company, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).flatMap((e) => fs.readFileSync(path.join(e.parentPath, e.name), 'utf8').match(/{{\w+}}/g) ?? []);
   assert.deepEqual([...new Set(words)].sort(), ['{{app}}', '{{connection}}', '{{grant}}']);
+});
+
+test('the first task has a line for each of the team, says who gets what one writes, and leads to the page that shows them', () => {
+  const text = fs.readFileSync(path.join(company, 'tasks', 'first-wish', 'TASK.md'), 'utf8');
+  assert.deepEqual([...text.matchAll(/^- \*\*(.+?)\*\*/gm)].map((line) => line[1]).sort(), names());
+  assert.match(text, /^- \*\*CEO\*\* gets what you write below, gives the others their part/m);
+  // Paperclip itself puts the company's prefix in front, whatever it is.
+  assert.match(text, /\]\(\/agents\/all\)/);
 });
 
 test('the team tries a copy where only its own stack reaches it, and compares it with the version it was taken from', () => {
